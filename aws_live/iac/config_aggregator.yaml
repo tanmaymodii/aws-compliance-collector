@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Organization Config Aggregator for AWS Live Compliance'
+
+Parameters:
+  OrganizationId:
+    Type: String
+    Description: 'Organization ID'
+  
+  CentralAccountId:
+    Type: String
+    Description: 'Central account ID for aggregator'
+
+Resources:
+  OrgConfigAggregatorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${AWS::StackName}-OrgConfigAggregatorRole'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/ConfigRole
+      Policies:
+        - PolicyName: OrganizationConfigAggregatorPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - config:GetConfiguration
+                  - config:GetConfigurationRecorderStatus
+                  - config:ListDiscoveredResources
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - organizations:DescribeOrganization
+                  - organizations:ListAWSServiceAccessForOrganization
+                  - organizations:ListAccounts
+                  - organizations:ListAccountsForParent
+                  - organizations:ListRoots
+                  - organizations:ListOrganizationalUnitsForParent
+                  - organizations:ListChildren
+                Resource: '*'
+
+  OrgConfigAggregator:
+    Type: AWS::Config::ConfigurationAggregator
+    Properties:
+      ConfigurationAggregatorName: !Sub '${AWS::StackName}-OrgConfigAggregator'
+      OrganizationAggregationSource:
+        AllAwsRegions: true
+        RoleArn: !GetAtt OrgConfigAggregatorRole.Arn
+
+Outputs:
+  ConfigurationAggregatorName:
+    Description: 'Name of the Configuration Aggregator'
+    Value: !Ref OrgConfigAggregator
+    Export:
+      Name: !Sub '${AWS::StackName}-ConfigurationAggregatorName'
+  
+  ConfigurationAggregatorArn:
+    Description: 'ARN of the Configuration Aggregator'
+    Value: !GetAtt OrgConfigAggregator.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-ConfigurationAggregatorArn'
+  
+  RoleArn:
+    Description: 'ARN of the IAM Role for the Configuration Aggregator'
+    Value: !GetAtt OrgConfigAggregatorRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-RoleArn'
+

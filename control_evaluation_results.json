@@ -1,0 +1,182 @@
+[
+  {
+    "control_id": "CM-2(2)-Config-Recorder-Enabled",
+    "title": "Baseline Configuration (Automation Support)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: config[\"config-recorder-enabled\"].status == \"COMPLIANT\" = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817608"
+  },
+  {
+    "control_id": "AU-2-CloudTrail-MultiRegion-API",
+    "title": "Event Logging (Org/Multi-Region)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: any(cloudtrail.trails, @.IsMultiRegion == true\n  and @.IncludeGlobalServiceEvents == true\n  and @.Status.IsLogging == true\n  and not exists(@.Status.LatestDeliveryError))\n = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817805"
+  },
+  {
+    "control_id": "AU-9-CloudTrail-Log-Validation-API",
+    "title": "Protection of Audit Information",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.LogFileValidationEnabled == true = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817836"
+  },
+  {
+    "control_id": "AU-2-CloudTrail-DataEvents-API",
+    "title": "S3 Object Data Events Logged",
+    "status": "FAIL",
+    "reason": "Rule evaluation: any(resource.EventSelectors,\n  any(@.DataResources,\n    @.Type == \"AWS::S3::Object\"\n    and any(@.Values, starts_with(@, \"arn:aws:s3:::\"))))\n = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817854"
+  },
+  {
+    "control_id": "AU-2-VPC-FlowLogs-API",
+    "title": "Event Logging (Network Traffic)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: any(ec2.vpc_flow_logs, @.VpcId == resource.VpcId\n  and @.TrafficType in [\"ALL\",\"ACCEPT\",\"REJECT\"]\n  and @.LogDestination != null)\n = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817864"
+  },
+  {
+    "control_id": "IA-2(6)-Root-Account-Hardware-MFA-API",
+    "title": "Multi-factor for Privileged Accounts",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.AccountMFAEnabled == 1 and resource.AccountAccessKeysPresent == 0 = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.817897"
+  },
+  {
+    "control_id": "IA-5-Password-Policy-API",
+    "title": "Authenticator Management (Password Policy)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.MinimumPasswordLength >= 14 and resource.RequireUppercaseCharacters == true and resource.RequireLowercaseCharacters == true and resource.RequireNumbers == true and resource.RequireSymbols == true and resource.MaxPasswordAge <= 90 and resource.PasswordReusePrevention >= 24\n = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818015"
+  },
+  {
+    "control_id": "IA-2(1)-User-MFA-Enabled-API",
+    "title": "MFA for Privileged Users",
+    "status": "FAIL",
+    "reason": "Rule evaluation: len(resource.MfaDevices) > 0 = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818068"
+  },
+  {
+    "control_id": "IA-5-Access-Key-Rotation-API",
+    "title": "Authenticator Management (Access Key Rotation)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: all(resource.AccessKeys, days_ago(@.LastRotated) <= 90) = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818090"
+  },
+  {
+    "control_id": "AC-2(3)-Inactive-Accounts",
+    "title": "Disable Inactive Accounts",
+    "status": "FAIL",
+    "reason": "Rule evaluation: config[\"iam-user-unused-credentials-check\"].status == \"COMPLIANT\" = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818200"
+  },
+  {
+    "control_id": "AC-2(2)-Temp-Emergency-Users",
+    "title": "Automated Temporary/Emergency Account Management",
+    "status": "FAIL",
+    "reason": "Rule evaluation: cloudtrail_lake[\"temp_user_expired_count\"].Results | length(@) == 0 = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818243"
+  },
+  {
+    "control_id": "AC-6(10)-Privilege-Escalation",
+    "title": "Prohibit Privilege Escalation",
+    "status": "FAIL",
+    "reason": "Rule evaluation: cloudtrail_lake[\"privilege_escalation_attempts\"].Results | length(@) == 0 = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818258"
+  },
+  {
+    "control_id": "AC-2(9)-Root-Usage",
+    "title": "Shared/Group Account Restrictions",
+    "status": "FAIL",
+    "reason": "Rule evaluation: cloudtrail_lake[\"root_usage_and_shared_creds\"].Results | length(@) == 0 = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818266"
+  },
+  {
+    "control_id": "AC-6-Least-Privilege-Admin-Access",
+    "title": "Least Privilege",
+    "status": "FAIL",
+    "reason": "Rule evaluation: config[\"iam-policy-no-statements-with-admin-access\"].status == \"COMPLIANT\" = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818285"
+  },
+  {
+    "control_id": "SC-28(1)-S3-Encryption-at-Rest-API",
+    "title": "S3 Encryption at Rest",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.DefaultEncryption.Enabled == true = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818340"
+  },
+  {
+    "control_id": "AC-22-S3-Public-Read-Prohibited",
+    "title": "S3 Public Access Blocked",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.PublicAccessBlock.BlockPublicAcls == true and resource.PublicAccessBlock.BlockPublicPolicy == true and resource.PublicAccessBlock.IgnorePublicAcls == true and resource.PublicAccessBlock.RestrictPublicBuckets == true and not resource.PolicyAllowsPublicRead\n = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818413"
+  },
+  {
+    "control_id": "CP-9-S3-Bucket-Versioning-Config",
+    "title": "System Backup",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.Versioning.Status == \"Enabled\" = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818531"
+  },
+  {
+    "control_id": "SC-12-KMS-CMK-Rotation-API",
+    "title": "KMS CMK Rotation Enabled",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.KeyRotationEnabled == true = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818547"
+  },
+  {
+    "control_id": "SC-12-KMS-Key-Policy-API",
+    "title": "Cryptographic Key Management",
+    "status": "FAIL",
+    "reason": "Rule evaluation: all(resource.KeyPolicy.Statement,\n    not (@.Principal == \"*\" or @.Principal.AWS == \"*\")\n    or exists(@.Condition)) = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818569"
+  },
+  {
+    "control_id": "SC-28(1)-EBS-Encryption-at-Rest-API",
+    "title": "Protection of Information at Rest (Encryption)",
+    "status": "FAIL",
+    "reason": "Rule evaluation: resource.Encrypted == true = False",
+    "evidence_sources": [],
+    "evidence_available": false,
+    "evaluated_at": "2025-10-16T00:05:55.818629"
+  }
+]

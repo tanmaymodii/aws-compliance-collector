@@ -1,0 +1,309 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'AWS Live Compliance - EventBridge + SQS Infrastructure'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Environment name
+  
+  EvidenceBucket:
+    Type: String
+    Description: S3 bucket for evidence storage
+  
+  DatabaseUrl:
+    Type: String
+    Description: PostgreSQL database connection string
+    NoEcho: true
+
+Resources:
+  # SQS Queue for events
+  EventsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'aws-live-events-${Environment}'
+      VisibilityTimeoutSeconds: 300
+      MessageRetentionPeriod: 1209600  # 14 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Purpose
+          Value: ComplianceEvents
+
+  # Dead Letter Queue
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'aws-live-events-dlq-${Environment}'
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Purpose
+          Value: ComplianceEventsDLQ
+
+  # SQS Access Policy for EventBridge
+  EventsQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref EventsQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt EventsQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/aws-live-*'
+
+  # EventBridge Rule for AWS Config
+  ConfigEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: aws-live-config-events
+      Description: 'AWS Config events for compliance monitoring'
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.config
+        detail-type:
+          - Config Rules Compliance Change
+          - Configuration Item Change Notification
+      Targets:
+        - Arn: !GetAtt EventsQueue.Arn
+          Id: configTarget
+          SqsParameters:
+            MessageGroupId: config-events
+
+  # EventBridge Rule for Security Hub
+  SecurityHubEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: aws-live-securityhub-events
+      Description: 'Security Hub events for compliance monitoring'
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.securityhub
+        detail-type:
+          - Security Hub Findings - Imported
+          - Security Hub Findings - Custom Action
+      Targets:
+        - Arn: !GetAtt EventsQueue.Arn
+          Id: securityhubTarget
+          SqsParameters:
+            MessageGroupId: securityhub-events
+
+  # EventBridge Rule for CloudTrail
+  CloudTrailEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: aws-live-cloudtrail-events
+      Description: 'CloudTrail events for compliance monitoring'
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.cloudtrail
+        detail-type:
+          - AWS API Call via CloudTrail
+      Targets:
+        - Arn: !GetAtt EventsQueue.Arn
+          Id: cloudtrailTarget
+          SqsParameters:
+            MessageGroupId: cloudtrail-events
+
+  # EventBridge Rule for CloudTrail Lake scheduled queries
+  CloudTrailLakeScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: aws-live-cloudtrail-lake-schedule
+      Description: 'CloudTrail Lake scheduled queries'
+      State: ENABLED
+      ScheduleExpression: 'rate(15 minutes)'
+      Targets:
+        - Arn: !GetAtt EventsQueue.Arn
+          Id: cloudtrailLakeTarget
+          SqsParameters:
+            MessageGroupId: cloudtrail-lake-events
+          Input: !Sub |
+            {
+              "source": "cloudtrail_lake_scheduler",
+              "timestamp": "${Timestamp}",
+              "query_names": ["temp_user_expired_count", "privilege_escalation_attempts", "root_usage_and_shared_creds"]
+            }
+
+  # IAM Role for SQS Consumer
+  SQSConsumerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'aws-live-sqs-consumer-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SQSConsumerPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt EventsQueue.Arn
+                  - !GetAtt DeadLetterQueue.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub '${EvidenceBucket}/*'
+              - Effect: Allow
+                Action:
+                  - config:GetComplianceDetailsByConfigRule
+                  - config:DescribeConfigRules
+                  - config:DescribeConfigurationRecorders
+                  - securityhub:GetFindings
+                  - securityhub:GetEnabledStandards
+                  - guardduty:ListDetectors
+                  - guardduty:GetDetector
+                  - inspector2:ListAssessments
+                  - iam:ListUsers
+                  - iam:ListPolicies
+                  - iam:GetAccountSummary
+                  - s3:ListBuckets
+                  - s3:GetBucketEncryption
+                  - s3:GetPublicAccessBlock
+                  - ec2:DescribeInstances
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeSecurityGroups
+                  - rds:DescribeDBInstances
+                  - kms:ListKeys
+                  - kms:DescribeKey
+                  - cloudtrail:DescribeTrails
+                  - cloudtrail-lake:GetQueryResults
+                  - cloudtrail-lake:CreateSavedQuery
+                  - cloudtrail-lake:ListSavedQueries
+                Resource: '*'
+
+  # CloudWatch Alarms
+  QueueDepthAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub 'aws-live-queue-depth-${Environment}'
+      AlarmDescription: 'SQS queue depth is too high'
+      MetricName: ApproximateNumberOfVisibleMessages
+      Namespace: AWS/SQS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 100
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt EventsQueue.QueueName
+
+  DLQDepthAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub 'aws-live-dlq-depth-${Environment}'
+      AlarmDescription: 'Dead letter queue has messages'
+      MetricName: ApproximateNumberOfVisibleMessages
+      Namespace: AWS/SQS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt DeadLetterQueue.QueueName
+
+  # SNS Topic for notifications
+  NotificationTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub 'aws-live-notifications-${Environment}'
+      DisplayName: 'AWS Live Compliance Notifications'
+
+  # SNS Topic Policy
+  NotificationTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref NotificationTopic
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref NotificationTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  # CloudWatch Alarm Actions
+  QueueDepthAlarmAction:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub 'aws-live-queue-depth-action-${Environment}'
+      AlarmDescription: 'SQS queue depth action'
+      MetricName: ApproximateNumberOfVisibleMessages
+      Namespace: AWS/SQS
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 500
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref NotificationTopic
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt EventsQueue.QueueName
+
+Outputs:
+  EventsQueueUrl:
+    Description: 'SQS Queue URL for events'
+    Value: !Ref EventsQueue
+    Export:
+      Name: !Sub '${AWS::StackName}-EventsQueueUrl'
+
+  EventsQueueArn:
+    Description: 'SQS Queue ARN for events'
+    Value: !GetAtt EventsQueue.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-EventsQueueArn'
+
+  DeadLetterQueueUrl:
+    Description: 'Dead Letter Queue URL'
+    Value: !Ref DeadLetterQueue
+    Export:
+      Name: !Sub '${AWS::StackName}-DeadLetterQueueUrl'
+
+  SQSConsumerRoleArn:
+    Description: 'IAM Role ARN for SQS Consumer'
+    Value: !GetAtt SQSConsumerRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-SQSConsumerRoleArn'
+
+  NotificationTopicArn:
+    Description: 'SNS Topic ARN for notifications'
+    Value: !Ref NotificationTopic
+    Export:
+      Name: !Sub '${AWS::StackName}-NotificationTopicArn'
+

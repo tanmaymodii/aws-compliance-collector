@@ -1,0 +1,12 @@
+{
+  "Sid": "AllowReadForComplianceRole",
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::<ACCOUNT_ID>:role/<YourReadOnlyComplianceRole>" },
+  "Action": [
+    "kms:DescribeKey",
+    "kms:GetKeyRotationStatus",
+    "kms:ListResourceTags"
+  ],
+  "Resource": "*"
+}
+

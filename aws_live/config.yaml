@@ -1,0 +1,30 @@
+collectors:
+  cloudtrail:
+    enabled: true
+  ec2:
+    enabled: true
+  guardduty:
+    enabled: true
+  iam:
+    enabled: true
+  kms:
+    enabled: true
+  rds:
+    enabled: true
+  s3:
+    enabled: true
+  securityhub:
+    enabled: true
+database_url: postgresql://protecht:ProtechtCompliance2024!@protecht-pg.cs5ymykeyj6h.us-east-1.rds.amazonaws.com:5432/compliance
+evaluation:
+  max_retries: 3
+  timeout_seconds: 300
+evidence_bucket: aws-compliance-evidence-bucket
+evidence_prefix: evidence
+logging:
+  format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  level: INFO
+profile: default
+region: us-east-1
+registry_path: aws_live/registry_final.yaml
+

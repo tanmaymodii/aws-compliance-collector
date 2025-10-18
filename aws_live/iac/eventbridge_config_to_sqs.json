@@ -1,0 +1,9 @@
+{
+  "Name": "aws-live-config-events",
+  "EventPattern": {
+    "source": ["aws.config"],
+    "detail-type": ["Config Rules Compliance Change","Configuration Item Change Notification"]
+  },
+  "Targets": [{ "Arn": "arn:aws:sqs:${Region}:${Account}:aws-live-events", "Id": "sqsTarget" }]
+}
+

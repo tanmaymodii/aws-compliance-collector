@@ -1,0 +1,7 @@
+# SQS Consumer Environment Variables
+AWS_LIVE_SQS_URL=sqs-url
+AWS_LIVE_REGION=us-east-1
+DB_URL=postgres://...
+EVIDENCE_BUCKET=your-evidence-bucket
+LAKE_WORKGROUP=CloudTrailLakeDefault
+

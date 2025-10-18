@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Verify host firewall and EDR agent",
+  "parameters": {},
+  "mainSteps": [{
+    "action": "aws:runShellScript",
+    "name": "CheckFirewallAndEDR",
+    "inputs": {"runCommand": [
+      "FW=$(systemctl is-active firewalld iptables | head -n1 || true)",
+      "EDR=$(pgrep -fa '(falcon-sensor|defender|crowdstrike|sentinel)' || true)",
+      "echo JSON_BEGIN",
+      "echo \"{\\\"firewall\\\":\\\"$FW\\\",\\\"edr_present\\\":\\\"$([ -n \"$EDR\" ] && echo yes || echo no)\\\"}\"",
+      "echo JSON_END"
+    ]}
+  }]
+}
+

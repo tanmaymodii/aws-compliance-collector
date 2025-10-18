@@ -1,0 +1,11 @@
+{
+  "Version":"2012-10-17",
+  "Statement":[{
+    "Effect":"Allow",
+    "Principal":{"Service":"events.amazonaws.com"},
+    "Action":"sqs:SendMessage",
+    "Resource":"arn:aws:sqs:${Region}:${Account}:aws-live-events",
+    "Condition":{"ArnEquals":{"aws:SourceArn":"arn:aws:events:${Region}:${Account}:rule/aws-live-config-events"}}
+  }]
+}
+

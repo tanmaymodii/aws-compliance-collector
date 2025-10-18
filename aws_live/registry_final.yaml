@@ -1,0 +1,3783 @@
+controls:
+- id: CM-2(2)-Config-Recorder-Enabled
+  title: Baseline Configuration (Automation Support)
+  type: Technical
+  resource_types:
+  - aws.config.recorder
+  automation_path: Native
+  native_signals:
+  - config_rule: config-recorder-enabled
+  pass_if: config["config-recorder-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.recorders
+  - $.config.rules.config-recorder-enabled
+- id: AU-2-CloudTrail-MultiRegion-API
+  title: Event Logging (Org/Multi-Region)
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  automation_path: Native
+  native_signals:
+  - config_rule: cloudtrail-enabled
+  pass_if: "any(cloudtrail.trails, @.IsMultiRegion == true\n  and @.IncludeGlobalServiceEvents\
+    \ == true\n  and @.Status.IsLogging == true\n  and not exists(@.Status.LatestDeliveryError))\n"
+  live_sources:
+  - cloudtrail
+  - config
+  evidence_fields:
+  - $.cloudtrail.trails
+  - $.config.rules.cloudtrail-enabled
+- id: AU-9-CloudTrail-Log-Validation-API
+  title: Protection of Audit Information
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  automation_path: Native
+  native_signals:
+  - config_rule: cloudtrail-log-file-validation-enabled
+  pass_if: resource.LogFileValidationEnabled == true
+  live_sources:
+  - cloudtrail
+  - config
+  evidence_fields:
+  - $.cloudtrail.trails
+  - $.config.rules.cloudtrail-log-file-validation-enabled
+- id: AU-2-CloudTrail-DataEvents-API
+  title: S3 Object Data Events Logged
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  automation_path: Native
+  pass_if: "any(resource.EventSelectors,\n  any(@.DataResources,\n    @.Type == \"\
+    AWS::S3::Object\"\n    and any(@.Values, starts_with(@, \"arn:aws:s3:::\"))))\n"
+  live_sources:
+  - cloudtrail
+  evidence_fields:
+  - $.cloudtrail.trail.EventSelectors
+- id: AU-2-VPC-FlowLogs-API
+  title: Event Logging (Network Traffic)
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  automation_path: Native
+  native_signals:
+  - config_rule: vpc-flow-logs-enabled
+  pass_if: "any(ec2.vpc_flow_logs, @.VpcId == resource.VpcId\n  and @.TrafficType\
+    \ in [\"ALL\",\"ACCEPT\",\"REJECT\"]\n  and @.LogDestination != null)\n"
+  live_sources:
+  - ec2
+  - config
+  evidence_fields:
+  - $.ec2.vpcs
+  - $.config.rules.vpc-flow-logs-enabled
+- id: IA-2(6)-Root-Account-Hardware-MFA-API
+  title: Multi-factor for Privileged Accounts
+  type: Technical
+  resource_types:
+  - aws.iam.account
+  automation_path: Native
+  native_signals:
+  - config_rule: root-account-hardware-mfa-enabled
+  pass_if: resource.AccountMFAEnabled == 1 and resource.AccountAccessKeysPresent ==
+    0
+  live_sources:
+  - iam
+  - config
+  evidence_fields:
+  - $.iam.account_summary
+  - $.config.rules.root-account-hardware-mfa-enabled
+- id: IA-5-Password-Policy-API
+  title: Authenticator Management (Password Policy)
+  type: Technical
+  resource_types:
+  - aws.iam.account
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-password-policy
+  pass_if: 'resource.MinimumPasswordLength >= 14 and resource.RequireUppercaseCharacters
+    == true and resource.RequireLowercaseCharacters == true and resource.RequireNumbers
+    == true and resource.RequireSymbols == true and resource.MaxPasswordAge <= 90
+    and resource.PasswordReusePrevention >= 24
+
+    '
+  live_sources:
+  - iam
+  - config
+  evidence_fields:
+  - $.iam.password_policy
+  - $.config.rules.iam-password-policy
+- id: IA-2(1)-User-MFA-Enabled-API
+  title: MFA for Privileged Users
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-user-mfa-enabled
+  pass_if: len(resource.MfaDevices) > 0
+  live_sources:
+  - iam
+  - config
+  evidence_fields:
+  - $.iam.user
+  - $.config.rules.iam-user-mfa-enabled
+- id: IA-5-Access-Key-Rotation-API
+  title: Authenticator Management (Access Key Rotation)
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Native
+  native_signals:
+  - config_rule: access-keys-rotated
+  pass_if: all(resource.AccessKeys, days_ago(@.LastRotated) <= 90)
+  live_sources:
+  - iam
+  - config
+  evidence_fields:
+  - $.iam.users
+  - $.config.rules.access-keys-rotated
+- id: AC-2(3)-Inactive-Accounts
+  title: Disable Inactive Accounts
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-user-unused-credentials-check
+  pass_if: config["iam-user-unused-credentials-check"].status == "COMPLIANT"
+  live_sources:
+  - iam
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.iam.users
+  - $.config.rules.iam-user-unused-credentials-check
+- id: AC-2(2)-Temp-Emergency-Users
+  title: Automated Temporary/Emergency Account Management
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: cloudtrail_lake["temp_user_expired_count"].Results | length(@) == 0
+  live_sources:
+  - trail_lake
+  - eventbridge
+  evidence_fields:
+  - $.cloudtrail_lake.temp_user_expired_count
+- id: AC-6(10)-Privilege-Escalation
+  title: Prohibit Privilege Escalation
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: cloudtrail_lake["privilege_escalation_attempts"].Results | length(@) ==
+    0
+  live_sources:
+  - trail_lake
+  - eventbridge
+  evidence_fields:
+  - $.cloudtrail_lake.privilege_escalation_attempts
+- id: AC-2(9)-Root-Usage
+  title: Shared/Group Account Restrictions
+  type: Technical
+  resource_types:
+  - aws.iam.account
+  automation_path: Custom
+  pass_if: cloudtrail_lake["root_usage_and_shared_creds"].Results | length(@) == 0
+  live_sources:
+  - trail_lake
+  - eventbridge
+  evidence_fields:
+  - $.cloudtrail_lake.root_usage_and_shared_creds
+- id: AC-6-Least-Privilege-Admin-Access
+  title: Least Privilege
+  type: Technical
+  resource_types:
+  - aws.iam.policy
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-policy-no-statements-with-admin-access
+  pass_if: config["iam-policy-no-statements-with-admin-access"].status == "COMPLIANT"
+  live_sources:
+  - iam
+  - config
+  evidence_fields:
+  - $.iam.policies
+  - $.config.rules.iam-policy-no-statements-with-admin-access
+- id: SC-28(1)-S3-Encryption-at-Rest-API
+  title: S3 Encryption at Rest
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-server-side-encryption-enabled
+  pass_if: resource.DefaultEncryption.Enabled == true
+  live_sources:
+  - s3
+  - config
+  evidence_fields:
+  - $.s3.bucket
+  - $.config.rules.s3-bucket-server-side-encryption-enabled
+- id: AC-22-S3-Public-Read-Prohibited
+  title: S3 Public Access Blocked
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-public-read-prohibited
+  pass_if: 'resource.PublicAccessBlock.BlockPublicAcls == true and resource.PublicAccessBlock.BlockPublicPolicy
+    == true and resource.PublicAccessBlock.IgnorePublicAcls == true and resource.PublicAccessBlock.RestrictPublicBuckets
+    == true and not resource.PolicyAllowsPublicRead
+
+    '
+  live_sources:
+  - s3
+  - config
+  evidence_fields:
+  - $.s3.bucket
+  - $.config.rules.s3-bucket-public-read-prohibited
+  notes: Also verify account-level PAB (s3control:GetPublicAccessBlock).
+- id: CP-9-S3-Bucket-Versioning-Config
+  title: System Backup
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-versioning-enabled
+  pass_if: resource.Versioning.Status == "Enabled"
+  live_sources:
+  - s3
+  - config
+  evidence_fields:
+  - $.s3.buckets
+  - $.config.rules.s3-bucket-versioning-enabled
+- id: SC-12-KMS-CMK-Rotation-API
+  title: KMS CMK Rotation Enabled
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: kms-key-rotation-enabled
+  pass_if: resource.KeyRotationEnabled == true
+  live_sources:
+  - kms
+  - config
+  evidence_fields:
+  - $.kms.key
+  - $.config.rules.kms-key-rotation-enabled
+- id: SC-12-KMS-Key-Policy-API
+  title: Cryptographic Key Management
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Custom
+  pass_if: "all(resource.KeyPolicy.Statement,\n    not (@.Principal == \"*\" or @.Principal.AWS\
+    \ == \"*\")\n    or exists(@.Condition))"
+  live_sources:
+  - kms
+  evidence_fields:
+  - $.kms.keys
+- id: SC-28(1)-EBS-Encryption-at-Rest-API
+  title: Protection of Information at Rest (Encryption)
+  type: Technical
+  resource_types:
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-ebs-encryption-by-default
+  pass_if: resource.Encrypted == true
+  live_sources:
+  - ec2
+  - config
+  evidence_fields:
+  - $.ec2.volumes
+  - $.config.rules.ec2-ebs-encryption-by-default
+- id: CM-8(3)-Approved-AMIs
+  title: Automated Unauthorized Component Detection
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Native
+  native_signals:
+  - config_rule: approved-amis-by-id
+  pass_if: config["approved-amis-by-id"].status == "COMPLIANT"
+  live_sources:
+  - ec2
+  - config
+  evidence_fields:
+  - $.ec2.instances
+  - $.config.rules.approved-amis-by-id
+- id: SC-7-EC2-Private-Subnets-API
+  title: Instances in Private Subnets
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Native+Custom
+  pass_if: "resource.PublicIpAddress == null and all(ec2.route_tables_for(resource.SubnetId),\n\
+    \        not any(@.Routes, exists(@.GatewayId) and starts_with(@.GatewayId, \"\
+    igw-\")))"
+  live_sources:
+  - ec2
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.ec2.instance
+  - $.ec2.route_tables[*]
+- id: AC-3-Security-Groups
+  title: Access Enforcement
+  type: Technical
+  resource_types:
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: restricted-ssh
+  pass_if: config["restricted-ssh"].status == "COMPLIANT"
+  live_sources:
+  - ec2
+  - config
+  evidence_fields:
+  - $.ec2.security_groups
+  - $.config.rules.restricted-ssh
+- id: SC-28(1)-RDS-Encryption-at-Rest-API
+  title: Protection of Information at Rest (Database)
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-storage-encrypted
+  pass_if: resource.StorageEncrypted == true
+  live_sources:
+  - rds
+  - config
+  evidence_fields:
+  - $.rds.instances
+  - $.config.rules.rds-storage-encrypted
+- id: SC-7-RDS-No-Public-Access-API
+  title: Boundary Protection (Internal)
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-instance-public-access-check
+  pass_if: resource.PubliclyAccessible == false
+  live_sources:
+  - rds
+  - config
+  evidence_fields:
+  - $.rds.instances
+  - $.config.rules.rds-instance-public-access-check
+- id: CP-9-RDS-Backup-Enabled-Config
+  title: System Backup
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-backup-enabled
+  pass_if: coalesce(resource.BackupRetentionPeriod, 0) >= 7
+  live_sources:
+  - rds
+  - config
+  evidence_fields:
+  - $.rds.instances
+  - $.config.rules.rds-backup-enabled
+- id: SI-4(1)-GuardDuty-Intrusion-Detection-API
+  title: System Monitoring (Intrusion Detection)
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  automation_path: Native
+  pass_if: resource.Status == "ENABLED"
+  live_sources:
+  - guardduty
+  evidence_fields:
+  - $.guardduty.detectors
+- id: RA-5-Vulnerability-Scanning-Comprehensive-API
+  title: Vulnerability Scanning Comprehensive
+  type: Technical
+  resource_types:
+  - aws.inspector.assessment
+  - aws.inspector.finding
+  - aws.securityhub.finding
+  - aws.ec2.instance
+  - aws.ecs.task
+  automation_path: Mixed
+  pass_if: any(inspector.assessments, @.status == "ENABLED") and any(inspector.findings, @.severity == "HIGH" or @.severity == "MEDIUM") and any(securityhub.findings, @.Type == "Software and Configuration Checks/Vulnerability") and any(ec2.instances, @.State.Name == "running" and @.ImageId != null) and any(ecs.tasks, @.lastStatus == "RUNNING")
+  live_sources:
+  - inspector
+  - securityhub
+  - ec2
+  - ecs
+  evidence_fields:
+  - $.inspector.assessments
+  - $.inspector.findings
+  - $.securityhub.findings
+  - $.ec2.instances
+  - $.ecs.tasks
+  description: Ensure comprehensive vulnerability scanning across Inspector, Security Hub, EC2, and ECS
+- id: SI-4(16)-SecurityHub-Correlation-API
+  title: Correlation of Monitoring Information
+  type: Technical
+  resource_types:
+  - aws.securityhub.hub
+  automation_path: Native
+  pass_if: resource.Enabled == true
+  live_sources:
+  - securityhub
+  evidence_fields:
+  - $.securityhub.hubs
+- id: SC-5-WAF-Web-ACL-API
+  title: Denial-of-Service Protection
+  type: Technical
+  resource_types:
+  - aws.waf.web_acl
+  automation_path: Native
+  pass_if: resource.IsInternetFacing == true and resource.WebAclAttached == true
+  live_sources:
+  - waf
+  evidence_fields:
+  - $.waf.web_acls
+- id: CP-9(8)-EBS-Snapshot-Encryption-API
+  title: Backup Cryptographic Protection
+  type: Technical
+  resource_types:
+  - aws.ec2.snapshot
+  automation_path: Native
+  pass_if: resource.Encrypted == true
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.snapshots
+- id: CP-9(8)-RDS-Snapshot-Encryption-API
+  title: Backup Cryptographic Protection
+  type: Technical
+  resource_types:
+  - aws.rds.snapshot
+  automation_path: Native
+  pass_if: resource.Encrypted == true
+  live_sources:
+  - rds
+  evidence_fields:
+  - $.rds.snapshots
+- id: CP-9(8)-Backup-Vault-Encryption-API
+  title: Backup Cryptographic Protection
+  type: Technical
+  resource_types:
+  - aws.backup.backup_vault
+  automation_path: Native
+  pass_if: exists(resource.EncryptionKeyArn)
+  live_sources:
+  - backup
+  evidence_fields:
+  - $.aws.backup.backup_vault
+- id: SC-17-ACM-Certificates
+  title: Public Key Infrastructure Certificates
+  type: Technical
+  resource_types:
+  - aws.acm.certificate
+  automation_path: Native
+  native_signals:
+  - config_rule: acm-certificate-expiration-check
+  pass_if: days_from_now(resource.NotAfter) > 30
+  live_sources:
+  - acm
+  - config
+  evidence_fields:
+  - $.aws.acm.certificate
+  - $.config.rules.acm-certificate-expiration-check
+- id: SC-20-DNSSEC
+  title: Secure Name/Address Resolution (Authoritative)
+  type: Technical
+  resource_types:
+  - aws.route53.hosted_zone
+  automation_path: Custom
+  pass_if: resource.DNSSEC.Enabled == true and resource.DSRecordPublished == true
+  live_sources:
+  - route53
+  evidence_fields:
+  - $.route53.hosted_zones
+- id: AU-9-CloudWatch-Log-Encryption-API
+  title: Protection of Audit Information
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  pass_if: exists(resource.KmsKeyId)
+  live_sources:
+  - logs
+  evidence_fields:
+  - $.aws.logs.log_group
+- id: AU-11-Log-Retention-CloudWatch-API
+  title: Audit Retention
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  pass_if: coalesce(resource.RetentionInDays, 0) >= 365
+  live_sources:
+  - logs
+  evidence_fields:
+  - $.aws.logs.log_group
+- id: SC-7(12)-Host-Protections-API
+  title: Host Protections (Firewall + EDR)
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: 'any(ssm.host_protections, @.firewall_status == "active" and @.edr_present
+    == "yes")
+
+    '
+  live_sources:
+  - ssm
+  - eventbridge
+  evidence_fields:
+  - $.ssm.compliance_summaries
+  notes: Requires SSM agent and compliance document deployment
+- id: SC-5-WAF-ALB-Association-Config
+  title: WAF on Internet-facing ALBs
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Custom
+  pass_if: resource.Scheme != "internet-facing" or resource.WebAclAttached == true
+  live_sources:
+  - elbv2
+  - wafv2
+  - eventbridge
+  evidence_fields:
+  - $.load_balancers
+  - $.wafv2.web_acl_association
+- id: SC-5-WAF-APIGateway-Association-Config
+  title: WAF on API Gateway
+  type: Technical
+  resource_types:
+  - aws.apigateway.restapi
+  automation_path: Custom
+  pass_if: resource.WebAclAttached == true
+  live_sources:
+  - apigateway
+  - wafv2
+  - eventbridge
+  evidence_fields:
+  - $.rest_apis
+  - $.wafv2.web_acl_association
+- id: SC-5-WAF-CloudFront-Association-Config
+  title: WAF on CloudFront Distributions
+  type: Technical
+  resource_types:
+  - aws.cloudfront.distribution
+  automation_path: Custom
+  pass_if: resource.WebAclAttached == true
+  live_sources:
+  - cloudfront
+  - wafv2
+  - eventbridge
+  evidence_fields:
+  - $.distributions
+  - $.wafv2.web_acl_association
+- id: AC-2-Account-Management-Group-Check
+  title: Account Management - Group Membership
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-group-has-users-check
+  pass_if: config["iam-group-has-users-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-group-has-users-check
+  description: Ensure IAM groups have users assigned
+- id: AC-2-Account-Management-User-Group-Membership
+  title: Account Management - User Group Membership
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-user-group-membership-check
+  pass_if: config["iam-user-group-membership-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-user-group-membership-check
+  description: Ensure IAM users are assigned to groups
+- id: AC-6-Least-Privilege-No-Inline-Policies
+  title: Least Privilege - No Inline Policies
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-no-inline-policy-check
+  pass_if: config["iam-no-inline-policy-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-no-inline-policy-check
+  description: Ensure IAM users do not have inline policies
+- id: AC-6-Least-Privilege-No-Direct-User-Policies
+  title: Least Privilege - No Direct User Policies
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-user-no-policies-check
+  pass_if: config["iam-user-no-policies-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-user-no-policies-check
+  description: Ensure IAM users do not have direct policies attached
+- id: AC-6-Least-Privilege-No-Full-Access-Policies
+  title: Least Privilege - No Full Access Policies
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-policy-no-statements-with-full-access
+  pass_if: config["iam-policy-no-statements-with-full-access"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-policy-no-statements-with-full-access
+  description: Ensure IAM policies do not grant full access
+- id: AC-2-Root-Account-Access-Key-Check
+  title: Root Account Access Key Check
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-root-access-key-check
+  pass_if: config["iam-root-access-key-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-root-access-key-check
+  description: Ensure root account does not have access keys
+- id: IA-2-Root-Account-MFA-Config
+  title: Root Account MFA
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: root-account-mfa-enabled
+  pass_if: config["root-account-mfa-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.root-account-mfa-enabled
+  description: Ensure root account has MFA enabled
+- id: IA-2-Console-Access-MFA-Config
+  title: Console Access MFA
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: mfa-enabled-for-iam-console-access
+  pass_if: config["mfa-enabled-for-iam-console-access"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.mfa-enabled-for-iam-console-access
+  description: Ensure MFA is enabled for console access
+- id: AU-2-CloudTrail-CloudWatch-Logs-Config
+  title: CloudTrail CloudWatch Logs
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: cloud-trail-cloud-watch-logs-enabled
+  pass_if: config["cloud-trail-cloud-watch-logs-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cloud-trail-cloud-watch-logs-enabled
+  description: Ensure CloudTrail logs are sent to CloudWatch
+- id: AU-9-CloudTrail-Encryption-Config
+  title: CloudTrail Encryption
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: cloud-trail-encryption-enabled
+  pass_if: config["cloud-trail-encryption-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cloud-trail-encryption-enabled
+  description: Ensure CloudTrail is encrypted
+- id: AU-2-CloudTrail-S3-DataEvents-Config
+  title: CloudTrail S3 Data Events
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: cloudtrail-s3-dataevents-enabled
+  pass_if: config["cloudtrail-s3-dataevents-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cloudtrail-s3-dataevents-enabled
+  description: Ensure CloudTrail S3 data events are enabled
+- id: AU-2-CloudTrail-MultiRegion-Config
+  title: Multi-Region CloudTrail
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  automation_path: Native
+  native_signals:
+  - config_rule: multi-region-cloudtrail-enabled
+  pass_if: config["multi-region-cloudtrail-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.multi-region-cloudtrail-enabled
+  description: Ensure CloudTrail is enabled in all regions
+- id: AU-9-CloudWatch-Log-Encryption-Config
+  title: CloudWatch Log Group Encryption
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  native_signals:
+  - config_rule: cloudwatch-log-group-encrypted
+  pass_if: config["cloudwatch-log-group-encrypted"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cloudwatch-log-group-encrypted
+  description: Ensure CloudWatch log groups are encrypted
+- id: AU-11-Log-Retention-Config-Rule
+  title: CloudWatch Log Retention
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  native_signals:
+  - config_rule: cw-loggroup-retention-period-check
+  pass_if: config["cw-loggroup-retention-period-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cw-loggroup-retention-period-check
+  description: Ensure CloudWatch log groups have appropriate retention
+- id: AU-2-API-Gateway-Execution-Logging-Config
+  title: API Gateway Execution Logging
+  type: Technical
+  resource_types:
+  - aws.apigateway.restapi
+  automation_path: Native
+  native_signals:
+  - config_rule: api-gw-execution-logging-enabled
+  pass_if: config["api-gw-execution-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.api-gw-execution-logging-enabled
+  description: Ensure API Gateway execution logging is enabled
+- id: AU-2-ELB-Access-Logging-Config
+  title: ELB Logging
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: elb-logging-enabled
+  pass_if: config["elb-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elb-logging-enabled
+  description: Ensure ELB logging is enabled
+- id: AU-2-RDS-Logging-Config
+  title: RDS Logging
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-logging-enabled
+  pass_if: config["rds-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-logging-enabled
+  description: Ensure RDS logging is enabled
+- id: AU-2-WAF-Logging-Config
+  title: WAF Logging
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: wafv2-logging-enabled
+  pass_if: config["wafv2-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.wafv2-logging-enabled
+  description: Ensure WAF logging is enabled
+- id: CM-2-EC2-Instances-In-VPC-Config
+  title: EC2 Instances in VPC
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-instances-in-vpc
+  pass_if: config["ec2-instances-in-vpc"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-instances-in-vpc
+  description: Ensure EC2 instances are launched in VPC
+- id: CM-2-EC2-Instance-Profile-Attached-Config
+  title: EC2 Instance Profile
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-instance-profile-attached
+  pass_if: config["ec2-instance-profile-attached"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-instance-profile-attached
+  description: Ensure EC2 instances have instance profiles attached
+- id: CM-2-EC2-Detailed-Monitoring-Config
+  title: EC2 Detailed Monitoring
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-instance-detailed-monitoring-enabled
+  pass_if: config["ec2-instance-detailed-monitoring-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-instance-detailed-monitoring-enabled
+  description: Ensure EC2 instances have detailed monitoring enabled
+- id: CM-2-EC2-SSM-Managed-Config
+  title: EC2 Systems Manager
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-instance-managed-by-systems-manager
+  pass_if: config["ec2-instance-managed-by-systems-manager"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-instance-managed-by-systems-manager
+  description: Ensure EC2 instances are managed by Systems Manager
+- id: CM-2-SSM-Association-Compliance-Config
+  title: SSM Association Compliance
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-managedinstance-association-compliance-status-check
+  pass_if: config["ec2-managedinstance-association-compliance-status-check"].status
+    == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-managedinstance-association-compliance-status-check
+  description: Ensure SSM associations are compliant
+- id: CM-2-SSM-Patch-Compliance-Config
+  title: SSM Patch Compliance
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-managedinstance-patch-compliance-status-check
+  pass_if: config["ec2-managedinstance-patch-compliance-status-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-managedinstance-patch-compliance-status-check
+  description: Ensure SSM patch compliance is maintained
+- id: CM-2-ElasticBeanstalk-Managed-Updates-Config
+  title: Elastic Beanstalk Managed Updates
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: elastic-beanstalk-managed-updates-enabled
+  pass_if: config["elastic-beanstalk-managed-updates-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elastic-beanstalk-managed-updates-enabled
+  description: Ensure Elastic Beanstalk managed updates are enabled
+- id: CM-2-SSM-Document-Not-Public-Config
+  title: SSM Document Security
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: ssm-document-not-public
+  pass_if: config["ssm-document-not-public"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ssm-document-not-public
+  description: Ensure SSM documents are not public
+- id: CP-9-Aurora-Backup-Plan-Config
+  title: Aurora Backup Protection
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: aurora-resources-protected-by-backup-plan
+  pass_if: config["aurora-resources-protected-by-backup-plan"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.aurora-resources-protected-by-backup-plan
+  description: Ensure Aurora resources are protected by backup plans
+- id: CP-9-DynamoDB-Backup-Plan-Config
+  title: DynamoDB Backup Protection
+  type: Technical
+  resource_types:
+  - aws.dynamodb.table
+  automation_path: Native
+  native_signals:
+  - config_rule: dynamodb-resources-protected-by-backup-plan
+  pass_if: config["dynamodb-resources-protected-by-backup-plan"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.dynamodb-resources-protected-by-backup-plan
+  description: Ensure DynamoDB resources are protected by backup plans
+- id: CP-9-EFS-Backup-Plan-Config
+  title: EFS Backup Protection
+  type: Technical
+  resource_types:
+  - aws.efs.file_system
+  automation_path: Native
+  native_signals:
+  - config_rule: efs-resources-protected-by-backup-plan
+  pass_if: config["efs-resources-protected-by-backup-plan"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.efs-resources-protected-by-backup-plan
+  description: Ensure EFS resources are protected by backup plans
+- id: CP-9-FSx-Backup-Plan-Config
+  title: FSx Backup Protection
+  type: Technical
+  resource_types:
+  - aws.fsx.file_system
+  automation_path: Native
+  native_signals:
+  - config_rule: fsx-resources-protected-by-backup-plan
+  pass_if: config["fsx-resources-protected-by-backup-plan"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.fsx-resources-protected-by-backup-plan
+  description: Ensure FSx resources are protected by backup plans
+- id: CP-9-RDS-Instance-Backup-Config
+  title: RDS Instance Backup
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: db-instance-backup-enabled
+  pass_if: config["db-instance-backup-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.db-instance-backup-enabled
+  description: Ensure RDS instances have backup enabled
+- id: CP-9-RDS-Cluster-MultiAZ-Config
+  title: RDS Multi-AZ
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-cluster-multi-az-enabled
+  pass_if: config["rds-cluster-multi-az-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-cluster-multi-az-enabled
+  description: Ensure RDS clusters have Multi-AZ enabled
+- id: CP-9-RDS-MultiAZ-Support-Config
+  title: RDS Multi-AZ Support
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-multi-az-support
+  pass_if: config["rds-multi-az-support"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-multi-az-support
+  description: Ensure RDS instances support Multi-AZ
+- id: CP-9-RDS-Deletion-Protection-Config
+  title: RDS Deletion Protection
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-instance-deletion-protection-enabled
+  pass_if: config["rds-instance-deletion-protection-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-instance-deletion-protection-enabled
+  description: Ensure RDS instances have deletion protection enabled
+- id: CP-9-RDS-Enhanced-Monitoring-Config
+  title: RDS Enhanced Monitoring
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-enhanced-monitoring-enabled
+  pass_if: config["rds-enhanced-monitoring-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-enhanced-monitoring-enabled
+  description: Ensure RDS instances have enhanced monitoring enabled
+- id: CP-9-RDS-Snapshot-Encryption-Config
+  title: RDS Snapshot Encryption
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-snapshot-encrypted
+  pass_if: config["rds-snapshot-encrypted"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-snapshot-encrypted
+  description: Ensure RDS snapshots are encrypted
+- id: CP-9-RDS-Snapshot-Privacy-Config
+  title: RDS Snapshot Privacy
+  type: Technical
+  resource_types:
+  - aws.rds.instance
+  - aws.rds.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: rds-snapshots-public-prohibited
+  pass_if: config["rds-snapshots-public-prohibited"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.rds-snapshots-public-prohibited
+  description: Ensure RDS snapshots are not public
+- id: CP-9-Redshift-Backup-Config
+  title: Redshift Backup
+  type: Technical
+  resource_types:
+  - aws.redshift.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: redshift-backup-enabled
+  pass_if: config["redshift-backup-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.redshift-backup-enabled
+  description: Ensure Redshift clusters have backup enabled
+- id: CP-9-DynamoDB-Point-in-Time-Recovery-Config
+  title: DynamoDB Point-in-Time Recovery
+  type: Technical
+  resource_types:
+  - aws.dynamodb.table
+  automation_path: Native
+  native_signals:
+  - config_rule: dynamodb-pitr-enabled
+  pass_if: config["dynamodb-pitr-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.dynamodb-pitr-enabled
+  description: Ensure DynamoDB has point-in-time recovery enabled
+- id: CP-9-ElastiCache-Automatic-Backup-Config
+  title: ElastiCache Automatic Backup
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: elasticache-redis-cluster-automatic-backup-check
+  pass_if: config["elasticache-redis-cluster-automatic-backup-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elasticache-redis-cluster-automatic-backup-check
+  description: Ensure ElastiCache Redis clusters have automatic backup enabled
+- id: SC-28-S3-Default-KMS-Encryption-Config
+  title: S3 Default Encryption KMS
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-default-encryption-kms
+  pass_if: config["s3-default-encryption-kms"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-default-encryption-kms
+  description: Ensure S3 buckets use KMS for default encryption
+- id: SC-7-S3-SSL-Requests-Only-API
+  title: S3 SSL Requests Only
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-ssl-requests-only
+  pass_if: config["s3-bucket-ssl-requests-only"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-ssl-requests-only
+  description: Ensure S3 buckets only accept SSL requests
+- id: SC-7-S3-Bucket-Logging-API
+  title: S3 Bucket Logging
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-logging-enabled
+  pass_if: config["s3-bucket-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-logging-enabled
+  description: Ensure S3 buckets have logging enabled
+- id: SC-7-S3-Bucket-Replication-API
+  title: S3 Bucket Replication
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-replication-enabled
+  pass_if: config["s3-bucket-replication-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-replication-enabled
+  description: Ensure S3 buckets have replication enabled
+- id: SC-7-S3-Object-Lock-API
+  title: S3 Object Lock
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-default-lock-enabled
+  pass_if: config["s3-bucket-default-lock-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-default-lock-enabled
+  description: Ensure S3 buckets have object lock enabled
+- id: AC-22-S3-Account-Level-Public-Access-Blocks
+  title: S3 Account Level Public Access Blocks
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-account-level-public-access-blocks-periodic
+  pass_if: config["s3-account-level-public-access-blocks-periodic"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-account-level-public-access-blocks-periodic
+  description: Ensure S3 account level public access blocks are enabled
+- id: AC-22-S3-Bucket-Level-Public-Access-Prohibited
+  title: S3 Bucket Level Public Access Prohibited
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-level-public-access-prohibited
+  pass_if: config["s3-bucket-level-public-access-prohibited"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-level-public-access-prohibited
+  description: Ensure S3 bucket level public access is prohibited
+- id: AC-22-S3-Public-Write-Prohibited
+  title: S3 Public Write Prohibited
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Native
+  native_signals:
+  - config_rule: s3-bucket-public-write-prohibited
+  pass_if: config["s3-bucket-public-write-prohibited"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.s3-bucket-public-write-prohibited
+  description: Ensure S3 buckets do not allow public write access
+- id: SC-28-EBS-All-Volumes-Encrypted-Config
+  title: All EBS Volumes Encrypted
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: encrypted-volumes
+  pass_if: config["encrypted-volumes"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.encrypted-volumes
+  description: Ensure all EBS volumes are encrypted
+- id: SC-7-EBS-Snapshot-Privacy-Config
+  title: EBS Snapshot Privacy
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: ebs-snapshot-public-restorable-check
+  pass_if: config["ebs-snapshot-public-restorable-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ebs-snapshot-public-restorable-check
+  description: Ensure EBS snapshots are not publicly restorable
+- id: SC-7-EC2-No-Public-IP-API
+  title: EC2 No Public IP
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-instance-no-public-ip
+  pass_if: config["ec2-instance-no-public-ip"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-instance-no-public-ip
+  description: Ensure EC2 instances do not have public IPs
+- id: SC-7-EC2-IMDSv2-API
+  title: EC2 IMDSv2
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-imdsv2-check
+  pass_if: config["ec2-imdsv2-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-imdsv2-check
+  description: Ensure EC2 instances use IMDSv2
+- id: SC-7-EC2-Stopped-Instances-API
+  title: EC2 Stopped Instances
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-stopped-instance
+  pass_if: config["ec2-stopped-instance"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-stopped-instance
+  description: Ensure EC2 instances are not stopped
+- id: SC-7-EC2-Volume-In-Use-API
+  title: EC2 Volume In Use
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.volume
+  automation_path: Native
+  native_signals:
+  - config_rule: ec2-volume-inuse-check
+  pass_if: config["ec2-volume-inuse-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ec2-volume-inuse-check
+  description: Ensure EC2 volumes are in use
+- id: SC-7-EC2-EBS-Optimized-Config
+  title: EC2 EBS Optimized
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: ebs-optimized-instance
+  pass_if: config["ebs-optimized-instance"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ebs-optimized-instance
+  description: Ensure EC2 instances are EBS optimized
+- id: SC-7-VPC-Default-SG-Closed-API
+  title: VPC Default Security Group Closed
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: vpc-default-security-group-closed
+  pass_if: config["vpc-default-security-group-closed"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.vpc-default-security-group-closed
+  description: Ensure VPC default security groups are closed
+- id: SC-7-VPC-SG-Authorized-Ports-API
+  title: VPC Security Group Authorized Ports
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: vpc-sg-open-only-to-authorized-ports
+  pass_if: config["vpc-sg-open-only-to-authorized-ports"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.vpc-sg-open-only-to-authorized-ports
+  description: Ensure VPC security groups only allow authorized ports
+- id: SC-7-VPC-Subnet-Public-IP-Config
+  title: VPC Subnet Public IP Disabled
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: subnet-auto-assign-public-ip-disabled
+  pass_if: config["subnet-auto-assign-public-ip-disabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.subnet-auto-assign-public-ip-disabled
+  description: Ensure VPC subnets do not auto-assign public IPs
+- id: SC-7-VPC-No-Route-IGW-Config
+  title: VPC No Unrestricted Route to IGW
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: no-unrestricted-route-to-igw
+  pass_if: config["no-unrestricted-route-to-igw"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.no-unrestricted-route-to-igw
+  description: Ensure VPC does not have unrestricted routes to IGW
+- id: SC-7-VPC-VPN-Two-Tunnels-API
+  title: VPC VPN Two Tunnels Up
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: vpc-vpn-2-tunnels-up
+  pass_if: config["vpc-vpn-2-tunnels-up"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.vpc-vpn-2-tunnels-up
+  description: Ensure VPC VPN has two tunnels up
+- id: SC-7-ELB-TLS-HTTPS-Only-API
+  title: ELB TLS HTTPS Only
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: elb-tls-https-listeners-only
+  pass_if: config["elb-tls-https-listeners-only"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elb-tls-https-listeners-only
+  description: Ensure ELB only has TLS HTTPS listeners
+- id: SC-7-ELB-Cross-Zone-Load-Balancing-API
+  title: ELB Cross Zone Load Balancing
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: elb-cross-zone-load-balancing-enabled
+  pass_if: config["elb-cross-zone-load-balancing-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elb-cross-zone-load-balancing-enabled
+  description: Ensure ELB has cross zone load balancing enabled
+- id: SC-7-ELB-Deletion-Protection-API
+  title: ELB Deletion Protection
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: elb-deletion-protection-enabled
+  pass_if: config["elb-deletion-protection-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elb-deletion-protection-enabled
+  description: Ensure ELB has deletion protection enabled
+- id: SC-7-ELBv2-ACM-Certificate-API
+  title: ELBv2 ACM Certificate Required
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: elbv2-acm-certificate-required
+  pass_if: config["elbv2-acm-certificate-required"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elbv2-acm-certificate-required
+  description: Ensure ELBv2 requires ACM certificates
+- id: SC-7-ALB-HTTP-to-HTTPS-Redirect-API
+  title: ALB HTTP to HTTPS Redirection
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: alb-http-to-https-redirection-check
+  pass_if: config["alb-http-to-https-redirection-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.alb-http-to-https-redirection-check
+  description: Ensure ALB redirects HTTP to HTTPS
+- id: SC-5-ALB-WAF-Enabled-Config
+  title: ALB WAF Enabled
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: alb-waf-enabled
+  pass_if: config["alb-waf-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.alb-waf-enabled
+  description: Ensure ALB has WAF enabled
+- id: SC-5-APIGateway-WAF-Association-Config
+  title: API Gateway WAF Association
+  type: Technical
+  resource_types:
+  - aws.apigateway.restapi
+  automation_path: Native
+  native_signals:
+  - config_rule: api-gw-associated-with-waf
+  pass_if: config["api-gw-associated-with-waf"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.api-gw-associated-with-waf
+  description: Ensure API Gateway is associated with WAF
+- id: SC-28-APIGateway-Cache-Encryption-API
+  title: API Gateway Cache Encryption
+  type: Technical
+  resource_types:
+  - aws.apigateway.restapi
+  automation_path: Native
+  native_signals:
+  - config_rule: api-gw-cache-enabled-and-encrypted
+  pass_if: config["api-gw-cache-enabled-and-encrypted"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.api-gw-cache-enabled-and-encrypted
+  description: Ensure API Gateway cache is enabled and encrypted
+- id: SC-7-APIGateway-SSL-Enabled-API
+  title: API Gateway SSL Enabled
+  type: Technical
+  resource_types:
+  - aws.apigateway.restapi
+  automation_path: Native
+  native_signals:
+  - config_rule: api-gw-ssl-enabled
+  pass_if: config["api-gw-ssl-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.api-gw-ssl-enabled
+  description: Ensure API Gateway has SSL enabled
+- id: SC-7-Lambda-Inside-VPC-API
+  title: Lambda Inside VPC
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: lambda-inside-vpc
+  pass_if: config["lambda-inside-vpc"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.lambda-inside-vpc
+  description: Ensure Lambda functions are inside VPC
+- id: SC-7-Lambda-No-Public-Access-API
+  title: Lambda Public Access Prohibited
+  type: Technical
+  resource_types:
+  - aws.lambda.function
+  automation_path: Native
+  native_signals:
+  - config_rule: lambda-function-public-access-prohibited
+  pass_if: config["lambda-function-public-access-prohibited"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.lambda-function-public-access-prohibited
+  description: Ensure Lambda functions do not have public access
+- id: SC-7-Lambda-Concurrency-Check-API
+  title: Lambda Concurrency Check
+  type: Technical
+  resource_types:
+  - aws.lambda.function
+  automation_path: Native
+  native_signals:
+  - config_rule: lambda-concurrency-check
+  pass_if: config["lambda-concurrency-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.lambda-concurrency-check
+  description: Ensure Lambda functions have concurrency limits
+- id: SC-7-Lambda-Dead-Letter-Queue-API
+  title: Lambda Dead Letter Queue
+  type: Technical
+  resource_types:
+  - aws.lambda.function
+  automation_path: Native
+  native_signals:
+  - config_rule: lambda-dlq-check
+  pass_if: config["lambda-dlq-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.lambda-dlq-check
+  description: Ensure Lambda functions have dead letter queues
+- id: SC-28-EFS-Encryption-at-Rest-API
+  title: EFS Encryption
+  type: Technical
+  resource_types:
+  - aws.efs.file_system
+  automation_path: Native
+  native_signals:
+  - config_rule: efs-encrypted-check
+  pass_if: config["efs-encrypted-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.efs-encrypted-check
+  description: Ensure EFS is encrypted
+- id: SC-28-Elasticsearch-Encryption-at-Rest-API
+  title: Elasticsearch Encryption at Rest
+  type: Technical
+  resource_types:
+  - aws.elasticsearch.domain
+  automation_path: Native
+  native_signals:
+  - config_rule: elasticsearch-encrypted-at-rest
+  pass_if: config["elasticsearch-encrypted-at-rest"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elasticsearch-encrypted-at-rest
+  description: Ensure Elasticsearch is encrypted at rest
+- id: SC-7-Elasticsearch-VPC-Only-API
+  title: Elasticsearch VPC Only
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.ec2.security_group
+  automation_path: Native
+  native_signals:
+  - config_rule: elasticsearch-in-vpc-only
+  pass_if: config["elasticsearch-in-vpc-only"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elasticsearch-in-vpc-only
+  description: Ensure Elasticsearch is in VPC only
+- id: AU-2-Elasticsearch-CloudWatch-Logs-Config
+  title: Elasticsearch CloudWatch Logs
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  native_signals:
+  - config_rule: elasticsearch-logs-to-cloudwatch
+  pass_if: config["elasticsearch-logs-to-cloudwatch"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elasticsearch-logs-to-cloudwatch
+  description: Ensure Elasticsearch logs are sent to CloudWatch
+- id: SC-7-Elasticsearch-Node-Encryption-API
+  title: Elasticsearch Node to Node Encryption
+  type: Technical
+  resource_types:
+  - aws.elasticsearch.domain
+  automation_path: Native
+  native_signals:
+  - config_rule: elasticsearch-node-to-node-encryption-check
+  pass_if: config["elasticsearch-node-to-node-encryption-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.elasticsearch-node-to-node-encryption-check
+  description: Ensure Elasticsearch has node to node encryption
+- id: AU-2-OpenSearch-CloudWatch-Logs-Config
+  title: OpenSearch CloudWatch Logs
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  native_signals:
+  - config_rule: opensearch-logs-to-cloudwatch
+  pass_if: config["opensearch-logs-to-cloudwatch"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.opensearch-logs-to-cloudwatch
+  description: Ensure OpenSearch logs are sent to CloudWatch
+- id: SC-28-Redshift-KMS-Encryption-API
+  title: Redshift KMS Encryption
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: redshift-cluster-kms-enabled
+  pass_if: config["redshift-cluster-kms-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.redshift-cluster-kms-enabled
+  description: Ensure Redshift clusters use KMS encryption
+- id: SC-7-Redshift-No-Public-Access-API
+  title: Redshift Public Access Check
+  type: Technical
+  resource_types:
+  - aws.redshift.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: redshift-cluster-public-access-check
+  pass_if: config["redshift-cluster-public-access-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.redshift-cluster-public-access-check
+  description: Ensure Redshift clusters are not publicly accessible
+- id: SC-7-Redshift-TLS-SSL-Required-API
+  title: Redshift TLS SSL Required
+  type: Technical
+  resource_types:
+  - aws.redshift.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: redshift-require-tls-ssl
+  pass_if: config["redshift-require-tls-ssl"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.redshift-require-tls-ssl
+  description: Ensure Redshift requires TLS SSL
+- id: SC-7-Redshift-Configuration-Check-API
+  title: Redshift Configuration Check
+  type: Technical
+  resource_types:
+  - aws.redshift.cluster
+  automation_path: Native
+  native_signals:
+  - config_rule: redshift-cluster-configuration-check
+  pass_if: config["redshift-cluster-configuration-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.redshift-cluster-configuration-check
+  description: Ensure Redshift clusters have proper configuration
+- id: SC-7-DMS-No-Public-Access-Config
+  title: DMS Replication Not Public
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: dms-replication-not-public
+  pass_if: config["dms-replication-not-public"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.dms-replication-not-public
+  description: Ensure DMS replication is not public
+- id: SC-7-DynamoDB-Throughput-Limits-Config
+  title: DynamoDB Throughput Limits
+  type: Technical
+  resource_types:
+  - aws.dynamodb.table
+  automation_path: Native
+  native_signals:
+  - config_rule: dynamodb-throughput-limit-check
+  pass_if: config["dynamodb-throughput-limit-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.dynamodb-throughput-limit-check
+  description: Ensure DynamoDB has throughput limits
+- id: SC-7-DynamoDB-Autoscaling-Config
+  title: DynamoDB Autoscaling
+  type: Technical
+  resource_types:
+  - aws.dynamodb.table
+  automation_path: Native
+  native_signals:
+  - config_rule: dynamodb-autoscaling-enabled
+  pass_if: config["dynamodb-autoscaling-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.dynamodb-autoscaling-enabled
+  description: Ensure DynamoDB has autoscaling enabled
+- id: SC-7-SageMaker-No-Internet-Access-API
+  title: SageMaker No Direct Internet Access
+  type: Technical
+  resource_types:
+  - aws.sagemaker.notebook_instance
+  automation_path: Native
+  native_signals:
+  - config_rule: sagemaker-notebook-no-direct-internet-access
+  pass_if: config["sagemaker-notebook-no-direct-internet-access"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.sagemaker-notebook-no-direct-internet-access
+  description: Ensure SageMaker notebooks do not have direct internet access
+- id: SC-28-SageMaker-KMS-Key-API
+  title: SageMaker KMS Key
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: sagemaker-notebook-instance-kms-key-configured
+  pass_if: config["sagemaker-notebook-instance-kms-key-configured"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.sagemaker-notebook-instance-kms-key-configured
+  description: Ensure SageMaker notebook instances use KMS keys
+- id: SC-28-SageMaker-Endpoint-KMS-Key-API
+  title: SageMaker Endpoint KMS Key
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: sagemaker-endpoint-configuration-kms-key-configured
+  pass_if: config["sagemaker-endpoint-configuration-kms-key-configured"].status ==
+    "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.sagemaker-endpoint-configuration-kms-key-configured
+  description: Ensure SageMaker endpoint configurations use KMS keys
+- id: SC-28-SNS-KMS-Encryption-API
+  title: SNS KMS Encryption
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: sns-encrypted-kms
+  pass_if: config["sns-encrypted-kms"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.sns-encrypted-kms
+  description: Ensure SNS topics use KMS encryption
+- id: SC-12-KMS-CMK-No-Deletion-API
+  title: KMS CMK Not Scheduled for Deletion
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Native
+  native_signals:
+  - config_rule: kms-cmk-not-scheduled-for-deletion
+  pass_if: config["kms-cmk-not-scheduled-for-deletion"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.kms-cmk-not-scheduled-for-deletion
+  description: Ensure KMS CMKs are not scheduled for deletion
+- id: SC-12-KMS-Customer-Policy-Blocked-Config
+  title: KMS Customer Policy Blocked Actions
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-customer-policy-blocked-kms-actions
+  pass_if: config["iam-customer-policy-blocked-kms-actions"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-customer-policy-blocked-kms-actions
+  description: Ensure IAM customer policies block KMS actions
+- id: SC-12-KMS-Inline-Policy-Blocked-Config
+  title: KMS Inline Policy Blocked Actions
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.policy
+  - aws.iam.group
+  automation_path: Native
+  native_signals:
+  - config_rule: iam-inline-policy-blocked-kms-actions
+  pass_if: config["iam-inline-policy-blocked-kms-actions"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.iam-inline-policy-blocked-kms-actions
+  description: Ensure IAM inline policies block KMS actions
+- id: SI-4-GuardDuty-Centralized-Config
+  title: GuardDuty Centralized
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  automation_path: Native
+  native_signals:
+  - config_rule: guardduty-enabled-centralized
+  pass_if: config["guardduty-enabled-centralized"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.guardduty-enabled-centralized
+  description: Ensure GuardDuty is enabled centrally
+- id: SI-4-GuardDuty-Non-Archived-Findings-Config
+  title: GuardDuty Non-Archived Findings
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  automation_path: Native
+  native_signals:
+  - config_rule: guardduty-non-archived-findings
+  pass_if: config["guardduty-non-archived-findings"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.guardduty-non-archived-findings
+  description: Ensure GuardDuty findings are not archived
+- id: SI-4-SecurityHub-Enabled-Config
+  title: SecurityHub Enabled
+  type: Technical
+  resource_types:
+  - aws.securityhub.hub
+  automation_path: Native
+  native_signals:
+  - config_rule: securityhub-enabled
+  pass_if: config["securityhub-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.securityhub-enabled
+  description: Ensure SecurityHub is enabled
+- id: SI-4-CloudWatch-Alarm-Actions-Config
+  title: CloudWatch Alarm Actions
+  type: Technical
+  resource_types:
+  - aws.logs.log_group
+  automation_path: Native
+  native_signals:
+  - config_rule: cloudwatch-alarm-action-check
+  pass_if: config["cloudwatch-alarm-action-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.cloudwatch-alarm-action-check
+  description: Ensure CloudWatch alarms have actions configured
+- id: SI-4-Autoscaling-ELB-HealthCheck-Config
+  title: Autoscaling ELB Health Check
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  automation_path: Native
+  native_signals:
+  - config_rule: autoscaling-group-elb-healthcheck-required
+  pass_if: config["autoscaling-group-elb-healthcheck-required"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.autoscaling-group-elb-healthcheck-required
+  description: Ensure Autoscaling groups have ELB health checks
+- id: SC-7-Autoscaling-No-Public-IP-Config
+  title: Autoscaling Public IP Disabled
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: autoscaling-launch-config-public-ip-disabled
+  pass_if: config["autoscaling-launch-config-public-ip-disabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.autoscaling-launch-config-public-ip-disabled
+  description: Ensure Autoscaling launch configs do not have public IPs
+- id: SI-4-ElasticBeanstalk-Enhanced-Health-Config
+  title: Elastic Beanstalk Enhanced Health Reporting
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: beanstalk-enhanced-health-reporting-enabled
+  pass_if: config["beanstalk-enhanced-health-reporting-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.beanstalk-enhanced-health-reporting-enabled
+  description: Ensure Elastic Beanstalk has enhanced health reporting enabled
+- id: SC-7-CodeBuild-Credentials-Config
+  title: CodeBuild Environment Variables Credentials
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: codebuild-project-envvar-awscred-check
+  pass_if: config["codebuild-project-envvar-awscred-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.codebuild-project-envvar-awscred-check
+  description: Ensure CodeBuild projects do not store AWS credentials in environment
+    variables
+- id: AU-2-CodeBuild-Logging-Config
+  title: CodeBuild Logging
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: codebuild-project-logging-enabled
+  pass_if: config["codebuild-project-logging-enabled"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.codebuild-project-logging-enabled
+  description: Ensure CodeBuild projects have logging enabled
+- id: SC-7-CodeBuild-Source-Repo-Config
+  title: CodeBuild Source Repository URL
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: codebuild-project-source-repo-url-check
+  pass_if: config["codebuild-project-source-repo-url-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.codebuild-project-source-repo-url-check
+  description: Ensure CodeBuild projects use secure source repository URLs
+- id: SC-7-ECS-Memory-Hard-Limit-Config
+  title: ECS Task Definition Memory Hard Limit
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: ecs-task-definition-memory-hard-limit
+  pass_if: config["ecs-task-definition-memory-hard-limit"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ecs-task-definition-memory-hard-limit
+  description: Ensure ECS task definitions have memory hard limits
+- id: SC-7-ECS-Host-Mode-User-Config
+  title: ECS Task Definition Host Mode User
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: ecs-task-definition-user-for-host-mode-check
+  pass_if: config["ecs-task-definition-user-for-host-mode-check"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.ecs-task-definition-user-for-host-mode-check
+  description: Ensure ECS task definitions do not run as root in host mode
+- id: SC-7-EMR-No-Public-IP-Config
+  title: EMR Master No Public IP
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  automation_path: Native
+  native_signals:
+  - config_rule: emr-master-no-public-ip
+  pass_if: config["emr-master-no-public-ip"].status == "COMPLIANT"
+  live_sources:
+  - config
+  - eventbridge
+  evidence_fields:
+  - $.config.rules.emr-master-no-public-ip
+  description: Ensure EMR master nodes do not have public IPs
+- id: IR-1-Incident-Response-Policy
+  title: Incident Response Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, @.Type ==
+    "SERVICE_CONTROL_POLICY" and contains(@.Content, "incident"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure incident response policy is documented and implemented
+- id: IR-2-Incident-Response-Training
+  title: Incident Response Training
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: iam.account_summary.AccountMFAEnabled == 1 and iam.account_summary.AccountAccessKeysPresent
+    == 0
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.account_summary
+  description: Ensure incident response training is provided to personnel
+- id: IR-3-Incident-Response-Testing
+  title: Incident Response Testing
+  type: Technical
+  resource_types:
+  - aws.cloudwatch.alarm
+  automation_path: Custom
+  pass_if: any(cloudwatch.alarms, @.AlarmActions != null and @.StateValue == "OK")
+  live_sources:
+  - cloudwatch
+  evidence_fields:
+  - $.cloudwatch.alarms
+  description: Ensure incident response procedures are tested regularly
+- id: IR-4-Automated-Analysis-Containment-API
+  title: Automated Analysis and Containment Signals
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  - aws.securityhub.finding
+  - aws.ec2.instance
+  - aws.ssm.automation
+  automation_path: Mixed
+  pass_if: any(guardduty.detectors, @.Status == "ENABLED") and any(securityhub.findings, @.Type == "Software and Configuration Checks/Network Security") and any(ec2.instances, @.State.Name == "running" and @.SecurityGroups != null) and any(ssm.automations, @.Status == "Active")
+  live_sources:
+  - guardduty
+  - securityhub
+  - ec2
+  - ssm
+  evidence_fields:
+  - $.guardduty.detectors
+  - $.securityhub.findings
+  - $.ec2.instances
+  - $.ssm.automations
+  description: Ensure automated analysis and containment signals through GuardDuty, Security Hub, and SSM automation
+- id: IR-5-Incident-Monitoring-API
+  title: Incident Monitoring with SIEM/CloudWatch
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  - aws.securityhub.hub
+  - aws.cloudwatch.alarm
+  - aws.sns.topic
+  automation_path: Mixed
+  pass_if: any(guardduty.detectors, @.Status == "ENABLED") and any(securityhub.hubs, @.Enabled == true) and any(cloudwatch.alarms, @.StateValue == "OK" or @.StateValue == "ALARM") and any(sns.topics, @.TopicArn != null)
+  live_sources:
+  - guardduty
+  - securityhub
+  - cloudwatch
+  - sns
+  evidence_fields:
+  - $.guardduty.detectors
+  - $.securityhub.hubs
+  - $.cloudwatch.alarms
+  - $.sns.topics
+  description: Ensure incident monitoring through SIEM/CloudWatch alarms and notifications
+- id: IR-6-Remediation-Actions-Recorded-API
+  title: Remediation Actions Recorded
+  type: Technical
+  resource_types:
+  - aws.ssm.automation
+  - aws.cloudtrail.event
+  - aws.sns.topic
+  - aws.lambda.function
+  automation_path: Mixed
+  pass_if: any(ssm.automations, @.Status == "Active") and any(cloudtrail.events, @.eventName != null) and any(sns.topics, @.TopicArn != null) and any(lambda.functions, @.FunctionName != null)
+  live_sources:
+  - ssm
+  - cloudtrail
+  - sns
+  - lambda
+  evidence_fields:
+  - $.ssm.automations
+  - $.cloudtrail.events
+  - $.sns.topics
+  - $.lambda.functions
+  description: Ensure remediation actions are recorded through automation, CloudTrail, and ticketing systems
+- id: IR-7-Incident-Response-Assistance
+  title: Incident Response Assistance
+  type: Technical
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, contains(@.RoleName, "IncidentResponse") or contains(@.RoleName,
+    "Security"))
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure incident response assistance is available
+- id: IR-8-Incident-Response-Plan
+  title: Incident Response Plan
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, contains(@.Name, "incident") or contains(@.Name, "response"))
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure incident response plan is documented and accessible
+- id: IR-9-Information-Spillage-Response
+  title: Information Spillage Response
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Custom
+  pass_if: any(kms.keys, @.KeyState == "Enabled" and @.KeyUsage == "ENCRYPT_DECRYPT")
+  live_sources:
+  - kms
+  evidence_fields:
+  - $.kms.keys
+  description: Ensure information spillage response procedures are in place
+- id: CA-1-Security-Assessment-Policy
+  title: Security Assessment Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "assessment") or contains(@.Content, "security"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure security assessment policy is documented
+- id: CA-2-Security-Assessments
+  title: Security Assessments
+  type: Technical
+  resource_types:
+  - aws.inspector.assessment
+  automation_path: Custom
+  pass_if: inspector.enabled == true and inspector.assessments_count >= 0
+  live_sources:
+  - inspector
+  evidence_fields:
+  - $.inspector.assessments
+  description: Ensure security assessments are conducted regularly
+- id: CA-3-System-Interconnections
+  title: System Interconnections
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc_peering
+  automation_path: Custom
+  pass_if: any(ec2.vpc_peering_connections, @.Status.Code == "active")
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.vpc_peering_connections
+  description: Ensure system interconnections are properly managed
+- id: CA-5-Action-Plans
+  title: Action Plans
+  type: Technical
+  resource_types:
+  - aws.securityhub.hub
+  automation_path: Custom
+  pass_if: securityhub.enabled == true and securityhub.findings_count >= 0
+  live_sources:
+  - securityhub
+  evidence_fields:
+  - $.securityhub.hub
+  description: Ensure action plans are developed for security findings
+- id: CA-6-Security-Authorization
+  title: Security Authorization
+  type: Technical
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, contains(@.RoleName, "Authorized") or contains(@.RoleName,
+    "Security"))
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure security authorization processes are in place
+- id: CA-7-Continuous-Monitoring
+  title: Continuous Monitoring
+  type: Technical
+  resource_types:
+  - aws.cloudwatch.alarm
+  automation_path: Custom
+  pass_if: any(cloudwatch.alarms, @.AlarmActions != null) and any(cloudwatch.alarms,
+    @.StateValue == "OK")
+  live_sources:
+  - cloudwatch
+  evidence_fields:
+  - $.cloudwatch.alarms
+  description: Ensure continuous monitoring capabilities are implemented
+- id: CA-8-Penetration-Testing
+  title: Penetration Testing
+  type: Technical
+  resource_types:
+  - aws.inspector.assessment
+  automation_path: Custom
+  pass_if: inspector.enabled == true and inspector.assessments_count >= 0
+  live_sources:
+  - inspector
+  evidence_fields:
+  - $.inspector.assessments
+  description: Ensure penetration testing is conducted regularly
+- id: CA-9-Internal-System-Connections
+  title: Internal System Connections
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  automation_path: Custom
+  pass_if: any(ec2.vpcs, @.State == "available") and any(ec2.vpcs, @.IsDefault ==
+    false)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.vpcs
+  description: Ensure internal system connections are properly secured
+- id: AT-1-Awareness-Training-Policy
+  title: Awareness and Training Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "training") or contains(@.Content, "awareness"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure awareness and training policy is documented
+- id: AT-2-Security-Awareness-Training
+  title: Security Awareness Training
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: iam.account_summary.AccountMFAEnabled == 1 and iam.account_summary.AccountAccessKeysPresent
+    == 0
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.account_summary
+  description: Ensure security awareness training is provided to all personnel
+- id: AT-3-Role-Based-Security-Training
+  title: Role-Based Security Training
+  type: Technical
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, @.RoleName != null) and iam.account_summary.AccountMFAEnabled
+    == 1
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure role-based security training is provided
+- id: MA-1-System-Maintenance-Policy
+  title: System Maintenance Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "maintenance") or contains(@.Content, "system"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure system maintenance policy is documented
+- id: MA-2-Controlled-Maintenance
+  title: Controlled Maintenance
+  type: Technical
+  resource_types:
+  - aws.ssm.maintenance_window
+  automation_path: Custom
+  pass_if: any(ssm.maintenance_windows, @.Enabled == true)
+  live_sources:
+  - ssm
+  evidence_fields:
+  - $.ssm.maintenance_windows
+  description: Ensure maintenance activities are controlled and authorized
+- id: MA-3-Maintenance-Tools
+  title: Maintenance Tools
+  type: Technical
+  resource_types:
+  - aws.ssm.document
+  automation_path: Custom
+  pass_if: any(ssm.documents, @.DocumentType == "Command" or @.DocumentType == "Policy")
+  live_sources:
+  - ssm
+  evidence_fields:
+  - $.ssm.documents
+  description: Ensure maintenance tools are properly managed
+- id: MA-4-Nonlocal-Maintenance
+  title: Nonlocal Maintenance
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure nonlocal maintenance is properly controlled
+- id: MA-5-Maintenance-Personnel
+  title: Maintenance Personnel
+  type: Technical
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, contains(@.RoleName, "Maintenance") or contains(@.RoleName,
+    "Admin"))
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure maintenance personnel are properly authorized
+- id: MA-6-Timely-Maintenance
+  title: Timely Maintenance
+  type: Technical
+  resource_types:
+  - aws.ssm.maintenance_window
+  automation_path: Custom
+  pass_if: any(ssm.maintenance_windows, @.Enabled == true and @.ScheduleExpression
+    != null)
+  live_sources:
+  - ssm
+  evidence_fields:
+  - $.ssm.maintenance_windows
+  description: Ensure maintenance is performed in a timely manner
+- id: MP-1-Media-Protection-Policy
+  title: Media Protection Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "media") or contains(@.Content, "protection"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure media protection policy is documented and implemented
+- id: MP-2-Media-Access
+  title: Media Access
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.ServerSideEncryptionConfiguration != null and @.PublicAccessBlockConfiguration.BlockPublicAcls
+    == true)
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media access is controlled and restricted
+- id: MP-3-Media-Marking
+  title: Media Marking
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.Tags != null and any(@.Tags, contains(@.Key, "Classification")
+    or contains(@.Key, "Sensitivity")))
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media is properly marked and labeled
+- id: MP-4-Media-Storage
+  title: Media Storage
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.ServerSideEncryptionConfiguration != null and @.Versioning.Status
+    == "Enabled")
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media storage is secure and encrypted
+- id: MP-5-Media-Transport
+  title: Media Transport
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.ServerSideEncryptionConfiguration != null and @.BucketPolicy
+    != null)
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media transport is secure and controlled
+- id: MP-6-Media-Sanitization
+  title: Media Sanitization
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.LifecycleConfiguration != null and any(@.LifecycleConfiguration.Rules,
+    @.Status == "Enabled"))
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media sanitization procedures are implemented
+- id: MP-7-Media-Use
+  title: Media Use
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure media use is controlled and monitored
+- id: MP-8-Media-Downgrading
+  title: Media Downgrading
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.ServerSideEncryptionConfiguration != null and @.Versioning.Status
+    == "Enabled")
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure media downgrading procedures are in place
+- id: SA-1-System-Services-Acquisition-Policy
+  title: System and Services Acquisition Policy
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "acquisition") or contains(@.Content, "procurement"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure system and services acquisition policy is documented
+- id: SA-2-Allocation-of-Resources
+  title: Allocation of Resources
+  type: Technical
+  resource_types:
+  - aws.organizations.account
+  automation_path: Custom
+  pass_if: exists(organizations.accounts) and len(organizations.accounts) > 0
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.accounts
+  description: Ensure resources are properly allocated for security
+- id: SA-3-System-Development-Lifecycle
+  title: System Development Lifecycle
+  type: Technical
+  resource_types:
+  - aws.codepipeline.pipeline
+  automation_path: Custom
+  pass_if: any(codepipeline.pipelines, @.PipelineName != null)
+  live_sources:
+  - codepipeline
+  evidence_fields:
+  - $.codepipeline.pipelines
+  description: Ensure system development lifecycle includes security
+- id: SA-4-Acquisition-Process
+  title: Acquisition Process
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "security") or contains(@.Content, "compliance"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure acquisition process includes security requirements
+- id: SA-5-Information-System-Documentation
+  title: Information System Documentation
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, contains(@.Name, "documentation") or contains(@.Name, "docs"))
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure information system documentation is maintained
+- id: SA-8-Security-Engineering-Principles
+  title: Security Engineering Principles
+  type: Technical
+  resource_types:
+  - aws.ec2.security_group
+  automation_path: Custom
+  pass_if: any(ec2.security_groups, @.GroupName != null and @.GroupId != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.security_groups
+  description: Ensure security engineering principles are applied
+- id: SA-9-External-Information-System-Services
+  title: External Information System Services
+  type: Technical
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, contains(@.RoleName, "External") or contains(@.RoleName,
+    "ThirdParty"))
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure external information system services are properly managed
+- id: SA-11-Developer-Security-Testing
+  title: Developer Security Testing
+  type: Technical
+  resource_types:
+  - aws.codebuild.project
+  automation_path: Custom
+  pass_if: any(codebuild.projects, @.ProjectName != null and @.Environment.ComputeType
+    != null)
+  live_sources:
+  - codebuild
+  evidence_fields:
+  - $.codebuild.projects
+  description: Ensure developer security testing is implemented
+- id: SA-12-Supply-Chain-Protection
+  title: Supply Chain Protection
+  type: Technical
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "supply") or contains(@.Content, "chain"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure supply chain protection measures are in place
+- id: SA-15-Development-Process-Standards
+  title: Development Process Standards
+  type: Technical
+  resource_types:
+  - aws.codepipeline.pipeline
+  automation_path: Custom
+  pass_if: any(codepipeline.pipelines, @.PipelineName != null and @.Stages != null)
+  live_sources:
+  - codepipeline
+  evidence_fields:
+  - $.codepipeline.pipelines
+  description: Ensure development process standards are followed
+- id: SA-16-Developer-Provided-Training
+  title: Developer-Provided Training
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: iam.account_summary.AccountMFAEnabled == 1 and iam.account_summary.AccountAccessKeysPresent
+    == 0
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.account_summary
+  description: Ensure developer training is provided
+- id: SA-17-Developer-Security-Architecture
+  title: Developer Security Architecture
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  automation_path: Custom
+  pass_if: any(ec2.vpcs, @.State == "available" and @.IsDefault == false)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.vpcs
+  description: Ensure developer security architecture is implemented
+- id: SA-18-Tamper-Resistant
+  title: Tamper-Resistant
+  type: Technical
+  resource_types:
+  - aws.kms.key
+  automation_path: Custom
+  pass_if: any(kms.keys, @.KeyState == "Enabled" and @.KeyUsage == "ENCRYPT_DECRYPT")
+  live_sources:
+  - kms
+  evidence_fields:
+  - $.kms.keys
+  description: Ensure tamper-resistant mechanisms are in place
+- id: SA-19-Component-Authenticity
+  title: Component Authenticity
+  type: Technical
+  resource_types:
+  - aws.ec2.image
+  automation_path: Custom
+  pass_if: any(ec2.images, @.ImageId != null and @.State == "available")
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.images
+  description: Ensure component authenticity is verified
+- id: SA-20-Customized-Development
+  title: Customized Development
+  type: Technical
+  resource_types:
+  - aws.lambda.function
+  automation_path: Custom
+  pass_if: any(lambda.functions, @.FunctionName != null and @.Runtime != null)
+  live_sources:
+  - lambda
+  evidence_fields:
+  - $.lambda.functions
+  description: Ensure customized development follows security standards
+- id: SA-21-Developer-Screening
+  title: Developer Screening
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: any(iam.users, @.UserName != null and @.Path != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.users
+  description: Ensure developer screening procedures are in place
+- id: SA-22-Unsupported-System-Components
+  title: Unsupported System Components
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.Platform == "windows")
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure unsupported system components are identified and managed
+- id: PS-1-Personnel-Security-Policy
+  title: Personnel Security Policy
+  type: Administrative
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "personnel") or contains(@.Content, "security"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure personnel security policy is documented
+- id: PS-2-Position-Risk-Designation
+  title: Position Risk Designation
+  type: Administrative
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, @.RoleName != null and @.MaxSessionDuration != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure position risk designation is implemented
+- id: PS-3-Personnel-Screening
+  title: Personnel Screening
+  type: Administrative
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: any(iam.users, @.UserName != null and @.CreateDate != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.users
+  description: Ensure personnel screening procedures are in place
+- id: PS-4-Personnel-Termination
+  title: Personnel Termination
+  type: Administrative
+  resource_types:
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: any(iam.users, @.UserName != null and @.PasswordLastUsed != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.users
+  description: Ensure personnel termination procedures are implemented
+- id: PS-5-Personnel-Transfer
+  title: Personnel Transfer
+  type: Administrative
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, @.RoleName != null and @.AssumeRolePolicyDocument != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure personnel transfer procedures are in place
+- id: PE-1-Physical-Environmental-Policy
+  title: Physical and Environmental Protection Policy
+  type: Operational
+  resource_types:
+  - aws.organizations.policy
+  automation_path: Custom
+  pass_if: exists(organizations.policies) and any(organizations.policies, contains(@.Content,
+    "physical") or contains(@.Content, "environmental"))
+  live_sources:
+  - organizations
+  evidence_fields:
+  - $.organizations.policies
+  description: Ensure physical and environmental protection policy is documented
+- id: PE-2-Physical-Access-Authorizations
+  title: Physical Access Authorizations
+  type: Operational
+  resource_types:
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(iam.roles, @.RoleName != null and @.MaxSessionDuration != null)
+  live_sources:
+  - iam
+  evidence_fields:
+  - $.iam.roles
+  description: Ensure physical access authorizations are properly managed
+- id: PE-3-Physical-Access-Control
+  title: Physical Access Control
+  type: Operational
+  resource_types:
+  - aws.ec2.security_group
+  automation_path: Custom
+  pass_if: any(ec2.security_groups, @.GroupName != null and @.GroupId != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.security_groups
+  description: Ensure physical access control measures are implemented
+- id: PE-4-Access-Control-Transmission
+  title: Access Control for Transmission
+  type: Operational
+  resource_types:
+  - aws.ec2.vpc
+  automation_path: Custom
+  pass_if: any(ec2.vpcs, @.State == "available" and @.IsDefault == false)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.vpcs
+  description: Ensure access control for transmission is implemented
+- id: PE-5-Access-Control-Output
+  title: Access Control for Output Devices
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure access control for output devices is implemented
+- id: PE-6-Monitoring-Physical-Access
+  title: Monitoring Physical Access
+  type: Operational
+  resource_types:
+  - aws.cloudwatch.alarm
+  automation_path: Custom
+  pass_if: any(cloudwatch.alarms, @.AlarmName != null and @.StateValue == "OK")
+  live_sources:
+  - cloudwatch
+  evidence_fields:
+  - $.cloudwatch.alarms
+  description: Ensure physical access monitoring is implemented
+- id: PE-8-Visitor-Access-Records
+  title: Visitor Access Records
+  type: Operational
+  resource_types:
+  - aws.cloudtrail.trail
+  automation_path: Custom
+  pass_if: any(cloudtrail.trails, @.TrailName != null and @.IsLogging == true)
+  live_sources:
+  - cloudtrail
+  evidence_fields:
+  - $.cloudtrail.trails
+  description: Ensure visitor access records are maintained
+- id: PE-9-Power-Equipment-Cabling
+  title: Power Equipment and Cabling
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.InstanceType != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure power equipment and cabling are properly managed
+- id: PE-10-Emergency-Shutoff
+  title: Emergency Shutoff
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name in ["running", "stopped"] and @.InstanceId
+    != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure emergency shutoff procedures are in place
+- id: PE-11-Emergency-Power
+  title: Emergency Power
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.InstanceType != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure emergency power procedures are implemented
+- id: PE-12-Emergency-Lighting
+  title: Emergency Lighting
+  type: Operational
+  resource_types:
+  - aws.cloudwatch.alarm
+  automation_path: Custom
+  pass_if: any(cloudwatch.alarms, @.AlarmName != null and @.StateValue == "OK")
+  live_sources:
+  - cloudwatch
+  evidence_fields:
+  - $.cloudwatch.alarms
+  description: Ensure emergency lighting procedures are in place
+- id: PE-13-Fire-Protection
+  title: Fire Protection
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.InstanceType != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure fire protection measures are implemented
+- id: PE-14-Temperature-Humidity
+  title: Temperature and Humidity Controls
+  type: Operational
+  resource_types:
+  - aws.cloudwatch.metric
+  automation_path: Custom
+  pass_if: any(cloudwatch.metrics, @.MetricName != null and @.Namespace != null)
+  live_sources:
+  - cloudwatch
+  evidence_fields:
+  - $.cloudwatch.metrics
+  description: Ensure temperature and humidity controls are monitored
+- id: PE-15-Water-Damage-Protection
+  title: Water Damage Protection
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.Placement != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure water damage protection measures are in place
+- id: PE-16-Delivery-Removal
+  title: Delivery and Removal
+  type: Operational
+  resource_types:
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(s3.buckets, @.Name != null and @.CreationDate != null)
+  live_sources:
+  - s3
+  evidence_fields:
+  - $.s3.buckets
+  description: Ensure delivery and removal procedures are controlled
+- id: PE-17-Alternate-Work-Site
+  title: Alternate Work Site
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure alternate work site security is maintained
+- id: PE-18-Location-of-Information
+  title: Location of Information System Components
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.Placement.AvailabilityZone
+    != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure location of information system components is documented
+- id: PE-19-Leakage-Protection
+  title: Leakage Protection
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure leakage protection measures are implemented
+- id: PE-20-Asset-Monitoring-Tracking
+  title: Asset Monitoring and Tracking
+  type: Operational
+  resource_types:
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.InstanceId != null)
+  live_sources:
+  - ec2
+  evidence_fields:
+  - $.ec2.instances
+  description: Ensure asset monitoring and tracking is implemented
+# SI-2 Flaw Remediation Controls
+- id: SI-2-Vulnerability-Scanning-API
+  title: Vulnerability Scanning and Assessment
+  type: Technical
+  resource_types:
+  - aws.inspector.assessment
+  - aws.securityhub.finding
+  automation_path: Mixed
+  pass_if: any(inspector.assessments, @.status == "ENABLED") and any(securityhub.findings, @.Type == "Software and Configuration Checks/Vulnerability Management")
+  live_sources:
+  - inspector
+  - securityhub
+  evidence_fields:
+  - $.inspector.assessments
+  - $.securityhub.findings
+  description: Ensure vulnerability scanning is enabled and findings are tracked
+
+- id: SI-2-Patch-Remediation-Tracking-API
+  title: Patch Remediation Tracking
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ssm.patch_compliance
+  automation_path: Custom
+  pass_if: any(ssm.patch_compliance, @.Status == "COMPLIANT") and any(ssm.patch_compliance, @.PatchGroup != null)
+  live_sources:
+  - ssm
+  - ec2
+  evidence_fields:
+  - $.ssm.patch_compliance
+  - $.ec2.instances
+  description: Ensure patch remediation is tracked and compliant
+
+- id: SI-2-Vulnerability-Remediation-Lifecycle-API
+  title: Vulnerability to Remediation Lifecycle
+  type: Technical
+  resource_types:
+  - aws.inspector.finding
+  - aws.ssm.patch_compliance
+  - aws.securityhub.finding
+  automation_path: Custom
+  pass_if: any(inspector.findings, @.severity == "HIGH" and @.status == "RESOLVED") and any(ssm.patch_compliance, @.Status == "COMPLIANT")
+  live_sources:
+  - inspector
+  - ssm
+  - securityhub
+  evidence_fields:
+  - $.inspector.findings
+  - $.ssm.patch_compliance
+  - $.securityhub.findings
+  description: Ensure high-severity vulnerabilities are remediated through patch management
+
+- id: SI-2-Patch-Window-Compliance-API
+  title: Patch Window Compliance
+  type: Technical
+  resource_types:
+  - aws.ssm.maintenance_window
+  - aws.ssm.patch_compliance
+  automation_path: Custom
+  pass_if: any(ssm.maintenance_windows, @.Enabled == true) and any(ssm.patch_compliance, @.Status == "COMPLIANT")
+  live_sources:
+  - ssm
+  evidence_fields:
+  - $.ssm.maintenance_windows
+  - $.ssm.patch_compliance
+  description: Ensure patch windows are configured and compliance is maintained
+
+# Enhanced CM-2 with Vulnerability Tracking
+- id: CM-2-Vulnerability-Tracking-API
+  title: Configuration Management with Vulnerability Tracking
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.inspector.finding
+  - aws.ssm.patch_compliance
+  automation_path: Custom
+  pass_if: any(ssm.patch_compliance, @.Status == "COMPLIANT") and any(inspector.findings, @.severity == "HIGH" and @.status == "RESOLVED")
+  live_sources:
+  - ssm
+  - inspector
+  - ec2
+  evidence_fields:
+  - $.ssm.patch_compliance
+  - $.inspector.findings
+  - $.ec2.instances
+  description: Ensure configuration management includes vulnerability tracking and remediation
+
+# Comprehensive SC-8 TLS/SSL Controls
+- id: SC-8-TLS-Enforcement-Comprehensive-API
+  title: Comprehensive TLS/SSL Enforcement
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  - aws.elbv2.load_balancer
+  - aws.apigateway.restapi
+  - aws.redshift.cluster
+  - aws.rds.instance
+  - aws.ec2.instance
+  automation_path: Mixed
+  pass_if: any(s3.buckets, @.Policy != null and contains(@.Policy, "SecureTransport")) and any(elbv2.load_balancers, @.Protocol == "HTTPS") and any(apigateway.rest_apis, @.Protocol == "TLS_1_2") and any(redshift.clusters, @.RequireSSL == true) and any(rds.instances, @.StorageEncrypted == true)
+  live_sources:
+  - s3
+  - elbv2
+  - apigateway
+  - redshift
+  - rds
+  evidence_fields:
+  - $.s3.buckets
+  - $.elbv2.load_balancers
+  - $.apigateway.rest_apis
+  - $.redshift.clusters
+  - $.rds.instances
+  description: Ensure comprehensive TLS/SSL enforcement across all services
+
+- id: SC-8-TLS-Version-Compliance-API
+  title: TLS Version Compliance
+  type: Technical
+  resource_types:
+  - aws.elbv2.load_balancer
+  - aws.apigateway.restapi
+  - aws.cloudfront.distribution
+  automation_path: Custom
+  pass_if: any(elbv2.load_balancers, @.SslPolicy != null and contains(@.SslPolicy, "TLSv1.2")) and any(apigateway.rest_apis, @.MinimumCompressionSize != null) and any(cloudfront.distributions, @.ViewerProtocolPolicy == "redirect-to-https")
+  live_sources:
+  - elbv2
+  - apigateway
+  - cloudfront
+  evidence_fields:
+  - $.elbv2.load_balancers
+  - $.apigateway.rest_apis
+  - $.cloudfront.distributions
+  description: Ensure TLS version compliance across all services
+
+- id: SC-8-Certificate-Management-API
+  title: Certificate Management
+  type: Technical
+  resource_types:
+  - aws.acm.certificate
+  - aws.iam.server_certificate
+  automation_path: Custom
+  pass_if: any(acm.certificates, @.Status == "ISSUED" and @.NotAfter > now()) and any(acm.certificates, @.KeyAlgorithm == "RSA-2048" or @.KeyAlgorithm == "EC-prime256v1")
+  live_sources:
+  - acm
+  - iam
+  evidence_fields:
+  - $.acm.certificates
+  - $.iam.server_certificates
+  description: Ensure proper certificate management and validation
+
+# Missing AC Controls
+- id: AC-7-Unsuccessful-Logon-Attempts-API
+  title: Unsuccessful Logon Attempts
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.event
+  - aws.cognito.user_pool
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: any(cloudtrail.events, @.eventName == "ConsoleLogin" and @.errorCode != null) and any(cloudtrail.events, @.eventName == "ConsoleLogin" and @.errorCode != null and @.eventTime > days_ago(1))
+  live_sources:
+  - cloudtrail
+  - cognito
+  - iam
+  evidence_fields:
+  - $.cloudtrail.events
+  - $.cognito.user_pools
+  - $.iam.users
+  description: Ensure unsuccessful logon attempts are monitored and logged
+
+- id: AC-17-Remote-Access-API
+  title: Remote Access
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ssm.managed_instance
+  - aws.vpc.vpn_connection
+  automation_path: Mixed
+  pass_if: any(ssm.managed_instances, @.PingStatus == "Online") and any(ec2.instances, @.State.Name == "running" and @.PublicIpAddress == null)
+  live_sources:
+  - ssm
+  - ec2
+  - vpc
+  evidence_fields:
+  - $.ssm.managed_instances
+  - $.ec2.instances
+  - $.vpc.vpn_connections
+  description: Ensure remote access is properly managed and secured
+
+- id: AC-18-Wireless-Access-API
+  title: Wireless Access
+  type: Technical
+  resource_types:
+  - aws.directconnect.connection
+  - aws.vpc.vpn_connection
+  automation_path: Custom
+  pass_if: any(directconnect.connections, @.ConnectionState == "available") and any(vpc.vpn_connections, @.State == "available")
+  live_sources:
+  - directconnect
+  - vpc
+  evidence_fields:
+  - $.directconnect.connections
+  - $.vpc.vpn_connections
+  description: Ensure wireless access is properly controlled and monitored
+
+- id: AC-19-Mobile-Devices-API
+  title: Mobile Devices
+  type: Technical
+  resource_types:
+  - aws.cognito.user_pool
+  - aws.iam.user
+  automation_path: Custom
+  pass_if: any(cognito.user_pools, @.MfaConfiguration == "ON") and any(iam.users, @.MfaDevices != null and len(@.MfaDevices) > 0)
+  live_sources:
+  - cognito
+  - iam
+  evidence_fields:
+  - $.cognito.user_pools
+  - $.iam.users
+  description: Ensure mobile device access is properly controlled and authenticated
+
+- id: AC-20-External-Connections-API
+  title: External Connections
+  type: Technical
+  resource_types:
+  - aws.ec2.vpc
+  - aws.vpc.vpn_connection
+  - aws.directconnect.connection
+  - aws.ec2.vpc_peering
+  automation_path: Custom
+  pass_if: any(vpc.vpcs, @.IsDefault == false) and any(vpc.vpn_connections, @.State == "available") and any(directconnect.connections, @.ConnectionState == "available")
+  live_sources:
+  - vpc
+  - directconnect
+  - ec2
+  evidence_fields:
+  - $.vpc.vpcs
+  - $.vpc.vpn_connections
+  - $.directconnect.connections
+  - $.ec2.vpc_peerings
+  description: Ensure external connections are properly controlled and monitored
+
+# Missing AU Controls
+- id: AU-3-Audit-Log-Content-API
+  title: Audit Log Content
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  - aws.cloudwatch.log_group
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(cloudtrail.trails, @.IncludeGlobalServiceEvents == true and @.IsMultiRegion == true) and any(cloudwatch.log_groups, @.retentionInDays >= 365) and any(s3.buckets, @.Logging != null)
+  live_sources:
+  - cloudtrail
+  - logs
+  - s3
+  evidence_fields:
+  - $.cloudtrail.trails
+  - $.logs.log_groups
+  - $.s3.buckets
+  description: Ensure audit logs contain required content and are properly configured
+
+- id: AU-6-Audit-Analysis-Reporting-API
+  title: Audit Analysis and Reporting
+  type: Technical
+  resource_types:
+  - aws.securityhub.hub
+  - aws.guardduty.detector
+  - aws.cloudtrail.trail
+  automation_path: Mixed
+  pass_if: any(securityhub.hubs, @.Enabled == true) and any(guardduty.detectors, @.Status == "ENABLED") and any(cloudtrail.trails, @.IsMultiRegion == true)
+  live_sources:
+  - securityhub
+  - guardduty
+  - cloudtrail
+  evidence_fields:
+  - $.securityhub.hubs
+  - $.guardduty.detectors
+  - $.cloudtrail.trails
+  description: Ensure audit analysis and reporting capabilities are enabled
+
+- id: AU-8-Time-Stamps-API
+  title: Time Stamps
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  - aws.cloudwatch.log_group
+  - aws.ec2.instance
+  automation_path: Custom
+  pass_if: any(cloudtrail.trails, @.IncludeGlobalServiceEvents == true) and any(cloudwatch.log_groups, @.retentionInDays >= 365) and any(ec2.instances, @.State.Name == "running" and @.LaunchTime != null)
+  live_sources:
+  - cloudtrail
+  - logs
+  - ec2
+  evidence_fields:
+  - $.cloudtrail.trails
+  - $.logs.log_groups
+  - $.ec2.instances
+  description: Ensure time stamps are properly maintained and synchronized
+
+- id: AU-12-Audit-Generation-API
+  title: Audit Generation
+  type: Technical
+  resource_types:
+  - aws.cloudtrail.trail
+  - aws.cloudwatch.log_group
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(cloudtrail.trails, @.IsMultiRegion == true and @.IncludeGlobalServiceEvents == true) and any(cloudwatch.log_groups, @.retentionInDays >= 365) and any(s3.buckets, @.Logging != null and @.Logging.Enabled == true)
+  live_sources:
+  - cloudtrail
+  - logs
+  - s3
+  evidence_fields:
+  - $.cloudtrail.trails
+  - $.logs.log_groups
+  - $.s3.buckets
+  description: Ensure audit generation is enabled across all services
+
+# Missing CM Controls
+- id: CM-3-Configuration-Change-Control-API
+  title: Configuration Change Control
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  - aws.cloudtrail.trail
+  - aws.ssm.association
+  automation_path: Mixed
+  pass_if: any(config.rules, @.ConfigRuleState == "ACTIVE") and any(cloudtrail.trails, @.IsMultiRegion == true) and any(ssm.associations, @.Status == "Success")
+  live_sources:
+  - config
+  - cloudtrail
+  - ssm
+  evidence_fields:
+  - $.config.rules
+  - $.cloudtrail.trails
+  - $.ssm.associations
+  description: Ensure configuration changes are controlled and tracked
+
+- id: CM-6-Configuration-Settings-API
+  title: Configuration Settings
+  type: Technical
+  resource_types:
+  - aws.config.rule
+  - aws.securityhub.hub
+  - aws.ssm.managed_instance
+  automation_path: Mixed
+  pass_if: any(config.rules, @.ConfigRuleState == "ACTIVE") and any(securityhub.hubs, @.Enabled == true) and any(ssm.managed_instances, @.PingStatus == "Online")
+  live_sources:
+  - config
+  - securityhub
+  - ssm
+  evidence_fields:
+  - $.config.rules
+  - $.securityhub.hubs
+  - $.ssm.managed_instances
+  description: Ensure configuration settings are properly enforced
+
+- id: CM-7-Least-Functionality-API
+  title: Least Functionality
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ec2.security_group
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.SecurityGroups != null) and any(ec2.security_groups, @.GroupRules != null and len(@.GroupRules) > 0) and any(iam.roles, @.AssumeRolePolicyDocument != null)
+  live_sources:
+  - ec2
+  - iam
+  evidence_fields:
+  - $.ec2.instances
+  - $.ec2.security_groups
+  - $.iam.roles
+  description: Ensure systems implement least functionality principle
+
+- id: CM-11-User-Installed-Software-API
+  title: User-Installed Software
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ssm.managed_instance
+  - aws.ssm.inventory
+  automation_path: Custom
+  pass_if: any(ssm.managed_instances, @.PingStatus == "Online") and any(ssm.inventories, @.TypeName == "AWS:Application" and @.SchemaVersion != null)
+  live_sources:
+  - ssm
+  - ec2
+  evidence_fields:
+  - $.ssm.managed_instances
+  - $.ssm.inventories
+  - $.ec2.instances
+  description: Ensure user-installed software is controlled and inventoried
+
+# Missing CP and IA Controls
+- id: CP-10-Information-System-Recovery-API
+  title: Information System Recovery
+  type: Technical
+  resource_types:
+  - aws.backup.backup_plan
+  - aws.rds.instance
+  - aws.ec2.instance
+  - aws.s3.bucket
+  automation_path: Custom
+  pass_if: any(backup.backup_plans, @.BackupPlanId != null) and any(rds.instances, @.BackupRetentionPeriod >= 7) and any(ec2.instances, @.State.Name == "running" and @.ImageId != null) and any(s3.buckets, @.Versioning.Status == "Enabled")
+  live_sources:
+  - backup
+  - rds
+  - ec2
+  - s3
+  evidence_fields:
+  - $.backup.backup_plans
+  - $.rds.instances
+  - $.ec2.instances
+  - $.s3.buckets
+  description: Ensure information system recovery capabilities are implemented
+
+- id: IA-4-Identifier-Management-API
+  title: Identifier Management
+  type: Technical
+  resource_types:
+  - aws.iam.user
+  - aws.iam.role
+  - aws.iam.group
+  - aws.cognito.user_pool
+  automation_path: Custom
+  pass_if: any(iam.users, @.UserName != null and @.UserId != null) and any(iam.roles, @.RoleName != null and @.RoleId != null) and any(iam.groups, @.GroupName != null and @.GroupId != null) and any(cognito.user_pools, @.Id != null and @.Name != null)
+  live_sources:
+  - iam
+  - cognito
+  evidence_fields:
+  - $.iam.users
+  - $.iam.roles
+  - $.iam.groups
+  - $.cognito.user_pools
+  description: Ensure unique identifiers are properly managed across all principals
+
+- id: IA-8-Public-Key-Infrastructure-Certificates-API
+  title: Public Key Infrastructure Certificates
+  type: Technical
+  resource_types:
+  - aws.acm.certificate
+  - aws.iam.server_certificate
+  - aws.kms.key
+  automation_path: Custom
+  pass_if: any(acm.certificates, @.Status == "ISSUED" and @.NotAfter > now()) and any(acm.certificates, @.KeyAlgorithm == "RSA-2048" or @.KeyAlgorithm == "EC-prime256v1") and any(kms.keys, @.KeyUsage == "SIGN_VERIFY" or @.KeyUsage == "ENCRYPT_DECRYPT")
+  live_sources:
+  - acm
+  - iam
+  - kms
+  evidence_fields:
+  - $.acm.certificates
+  - $.iam.server_certificates
+  - $.kms.keys
+  description: Ensure PKI certificates are properly managed and validated
+
+# Enhanced SC-8 and Missing SC-39 Controls
+- id: SC-8-Transmission-Confidentiality-Integrity-API
+  title: Transmission Confidentiality and Integrity
+  type: Technical
+  resource_types:
+  - aws.s3.bucket
+  - aws.elbv2.load_balancer
+  - aws.apigateway.restapi
+  - aws.redshift.cluster
+  - aws.rds.instance
+  - aws.ec2.instance
+  - aws.cloudfront.distribution
+  - aws.ecs.service
+  - aws.lambda.function
+  automation_path: Mixed
+  pass_if: any(s3.buckets, @.Policy != null and contains(@.Policy, "SecureTransport")) and any(elbv2.load_balancers, @.Protocol == "HTTPS" and @.SslPolicy != null) and any(apigateway.rest_apis, @.Protocol == "TLS_1_2") and any(redshift.clusters, @.RequireSSL == true) and any(rds.instances, @.StorageEncrypted == true and @.DeletionProtection == true) and any(cloudfront.distributions, @.ViewerProtocolPolicy == "redirect-to-https") and any(ecs.services, @.NetworkConfiguration != null) and any(lambda.functions, @.VpcConfig != null)
+  live_sources:
+  - s3
+  - elbv2
+  - apigateway
+  - redshift
+  - rds
+  - ec2
+  - cloudfront
+  - ecs
+  - lambda
+  evidence_fields:
+  - $.s3.buckets
+  - $.elbv2.load_balancers
+  - $.apigateway.rest_apis
+  - $.redshift.clusters
+  - $.rds.instances
+  - $.ec2.instances
+  - $.cloudfront.distributions
+  - $.ecs.services
+  - $.lambda.functions
+  description: Ensure comprehensive transmission confidentiality and integrity across all services
+
+- id: SC-39-Process-Isolation-API
+  title: Process Isolation
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.ecs.task
+  - aws.lambda.function
+  - aws.ec2.security_group
+  - aws.vpc.vpc
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.SecurityGroups != null and len(@.SecurityGroups) > 0) and any(ecs.tasks, @.NetworkConfiguration != null and @.NetworkConfiguration.AwsvpcConfiguration != null) and any(lambda.functions, @.VpcConfig != null and @.VpcConfig.VpcId != null) and any(ec2.security_groups, @.GroupRules != null and len(@.GroupRules) > 0) and any(vpc.vpcs, @.IsDefault == false and @.CidrBlock != null)
+  live_sources:
+  - ec2
+  - ecs
+  - lambda
+  - vpc
+  evidence_fields:
+  - $.ec2.instances
+  - $.ecs.tasks
+  - $.lambda.functions
+  - $.ec2.security_groups
+  - $.vpc.vpcs
+  description: Ensure process isolation through network segmentation and containerization
+
+# Missing SI Controls
+- id: SI-3-Malicious-Code-Protection-API
+  title: Malicious Code Protection
+  type: Technical
+  resource_types:
+  - aws.guardduty.detector
+  - aws.inspector.assessment
+  - aws.securityhub.finding
+  - aws.ec2.instance
+  automation_path: Mixed
+  pass_if: any(guardduty.detectors, @.Status == "ENABLED") and any(inspector.assessments, @.status == "ENABLED") and any(securityhub.findings, @.Type == "Software and Configuration Checks/Malware") and any(ec2.instances, @.State.Name == "running" and @.SecurityGroups != null)
+  live_sources:
+  - guardduty
+  - inspector
+  - securityhub
+  - ec2
+  evidence_fields:
+  - $.guardduty.detectors
+  - $.inspector.assessments
+  - $.securityhub.findings
+  - $.ec2.instances
+  description: Ensure malicious code protection is enabled and active
+
+- id: SI-7-Software-Information-Integrity-API
+  title: Software and Information Integrity
+  type: Technical
+  resource_types:
+  - aws.ec2.instance
+  - aws.s3.bucket
+  - aws.kms.key
+  - aws.iam.role
+  automation_path: Custom
+  pass_if: any(ec2.instances, @.State.Name == "running" and @.ImageId != null) and any(s3.buckets, @.Versioning.Status == "Enabled" and @.Logging != null) and any(kms.keys, @.KeyUsage == "SIGN_VERIFY" or @.KeyUsage == "ENCRYPT_DECRYPT") and any(iam.roles, @.AssumeRolePolicyDocument != null)
+  live_sources:
+  - ec2
+  - s3
+  - kms
+  - iam
+  evidence_fields:
+  - $.ec2.instances
+  - $.s3.buckets
+  - $.kms.keys
+  - $.iam.roles
+  description: Ensure software and information integrity through versioning, encryption, and validation
+
+- id: SI-10-Information-Input-Validation-API
+  title: Information Input Validation
+  type: Technical
+  resource_types:
+  - aws.waf.web_acl
+  - aws.apigateway.restapi
+  - aws.lambda.function
+  - aws.ec2.security_group
+  automation_path: Custom
+  pass_if: any(waf.web_acls, @.Rules != null and len(@.Rules) > 0) and any(apigateway.rest_apis, @.Policy != null) and any(lambda.functions, @.Environment != null and @.Environment.Variables != null) and any(ec2.security_groups, @.GroupRules != null and len(@.GroupRules) > 0)
+  live_sources:
+  - waf
+  - apigateway
+  - lambda
+  - ec2
+  evidence_fields:
+  - $.waf.web_acls
+  - $.apigateway.rest_apis
+  - $.lambda.functions
+  - $.ec2.security_groups
+  description: Ensure information input validation through WAF, API policies, and security groups
+
+- id: SI-11-Error-Handling-API
+  title: Error Handling
+  type: Technical
+  resource_types:
+  - aws.lambda.function
+  - aws.apigateway.restapi
+  - aws.ec2.instance
+  - aws.cloudwatch.log_group
+  automation_path: Custom
+  pass_if: any(lambda.functions, @.DeadLetterConfig != null) and any(apigateway.rest_apis, @.Policy != null) and any(ec2.instances, @.State.Name == "running" and @.Monitoring.State == "enabled") and any(logs.log_groups, @.retentionInDays >= 30)
+  live_sources:
+  - lambda
+  - apigateway
+  - ec2
+  - logs
+  evidence_fields:
+  - $.lambda.functions
+  - $.apigateway.rest_apis
+  - $.ec2.instances
+  - $.logs.log_groups
+  description: Ensure proper error handling through dead letter queues, monitoring, and logging

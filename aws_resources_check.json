@@ -1,0 +1,344 @@
+{
+  "cognito": {
+    "cognito": {
+      "user_pools": []
+    }
+  },
+  "directconnect": {
+    "directconnect": {
+      "connections": [],
+      "virtual_interfaces": []
+    }
+  },
+  "vpc": {
+    "vpc": {
+      "vpcs": [],
+      "vpn_connections": [],
+      "vpc_peerings": []
+    }
+  },
+  "waf": {
+    "waf": {
+      "web_acls": [
+        {
+          "Name": "compliance-wafv2-regional-final",
+          "Id": "c6ddc1d5-870c-44e5-80eb-9703c2e93889",
+          "Description": "",
+          "LockToken": "56ae99be-e8a6-4912-8d46-f58750a9431a",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:regional/webacl/compliance-wafv2-regional-final/c6ddc1d5-870c-44e5-80eb-9703c2e93889",
+          "Region": "us-east-1",
+          "Scope": "REGIONAL"
+        },
+        {
+          "Name": "compliance-wafv2-cloudfront-final",
+          "Id": "4b72294f-d7f3-4d65-937c-21929d86c9de",
+          "Description": "",
+          "LockToken": "ebfecd29-d4eb-41f4-8de9-8b510eef7d22",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/compliance-wafv2-cloudfront-final/4b72294f-d7f3-4d65-937c-21929d86c9de",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "compliance-web-acl",
+          "Id": "81d6495f-bbc4-4b7a-82db-bc9b382b00f3",
+          "Description": "",
+          "LockToken": "d6a1dd58-ed62-4ef2-9f13-1c444bda74f0",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/compliance-web-acl/81d6495f-bbc4-4b7a-82db-bc9b382b00f3",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-ac-test-waf-4d6f43ad",
+          "Id": "cbff0b11-2fe2-4ece-83fa-1168c96c10f0",
+          "Description": "",
+          "LockToken": "17527e53-9af8-4afc-bffc-b850c7f638e6",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-ac-test-waf-4d6f43ad/cbff0b11-2fe2-4ece-83fa-1168c96c10f0",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-permissive",
+          "Id": "ab994b7d-c74c-4763-b67c-019beb133bcf",
+          "Description": "",
+          "LockToken": "9e065d19-c7ae-4f2d-8060-5f3d12212195",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-permissive/ab994b7d-c74c-4763-b67c-019beb133bcf",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-production-waf",
+          "Id": "5909bb58-b705-4a43-aff0-f2981cc0fc18",
+          "Description": "",
+          "LockToken": "fbd5181b-4bb1-416e-bba0-5618ed7fd268",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-production-waf/5909bb58-b705-4a43-aff0-f2981cc0fc18",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-strict-security",
+          "Id": "fbe11479-8647-4d87-b810-3c7299baad8d",
+          "Description": "",
+          "LockToken": "54b53cf4-c7b0-4659-9cf4-b79d9ed7d296",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-strict-security/fbe11479-8647-4d87-b810-3c7299baad8d",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-waf-allow-1003de7b",
+          "Id": "26b1ede5-4f13-4b41-b5e2-4febf0c1c5c8",
+          "Description": "",
+          "LockToken": "95b36c1d-6dfc-43bd-8579-fc3c8cae5fdf",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-waf-allow-1003de7b/26b1ede5-4f13-4b41-b5e2-4febf0c1c5c8",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        },
+        {
+          "Name": "protecht-waf-block-1003de7b",
+          "Id": "9b996c11-4b48-4e5e-9ea5-0d2321a84173",
+          "Description": "",
+          "LockToken": "b5c695bf-f9a4-473c-b51f-407f9b43633f",
+          "ARN": "arn:aws:wafv2:us-east-1:957103508532:global/webacl/protecht-waf-block-1003de7b/9b996c11-4b48-4e5e-9ea5-0d2321a84173",
+          "Region": "us-east-1",
+          "Scope": "CLOUDFRONT"
+        }
+      ],
+      "alb_associations": [
+        {
+          "LoadBalancerArn": "arn:aws:elasticloadbalancing:us-east-1:957103508532:loadbalancer/app/compliance-test-alb/96c4046dd0d13799",
+          "LoadBalancerName": "compliance-test-alb",
+          "Scheme": "internet-facing",
+          "Region": "us-east-1",
+          "WebACLArn": null,
+          "WebACLName": null,
+          "WebACLAttached": true
+        }
+      ],
+      "apigateway_associations": [
+        {
+          "ApiId": "8ps1j6ntfi",
+          "ApiName": "ConfigurationAPI",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/8ps1j6ntfi"
+        },
+        {
+          "ApiId": "dezspxe06a",
+          "ApiName": "MonitoringAPI",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/dezspxe06a"
+        },
+        {
+          "ApiId": "ik5gh5tso0",
+          "ApiName": "compliance-test-api",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/ik5gh5tso0"
+        },
+        {
+          "ApiId": "jww4hi0efg",
+          "ApiName": "ComplianceAPI",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/jww4hi0efg"
+        },
+        {
+          "ApiId": "lczom8c6xb",
+          "ApiName": "AuditAPI",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/lczom8c6xb"
+        },
+        {
+          "ApiId": "rv2vh8d6rb",
+          "ApiName": "fedramp-test-api",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/rv2vh8d6rb"
+        },
+        {
+          "ApiId": "vm7lpdjsaa",
+          "ApiName": "SecurityAPI",
+          "Region": "us-east-1",
+          "WebACLAttached": false,
+          "Error": "An error occurred (WAFInvalidParameterException) when calling the GetWebACLForResource operation: Error reason: The ARN isn't valid. A valid ARN begins with arn: and includes other information separated by colons or slashes., field: RESOURCE_ARN, parameter: arn:aws:apigateway:us-east-1::/restapis/vm7lpdjsaa"
+        }
+      ],
+      "cloudfront_associations": []
+    }
+  },
+  "securityhub": {
+    "securityhub": {
+      "hubs": [
+        {
+          "Enabled": false,
+          "error": "Could not connect to the endpoint URL: \"https://securityhub.us-east-t.amazonaws.com/accounts\""
+        }
+      ],
+      "timestamp": "2025-10-15T23:13:20.127491",
+      "region": "us-east-t",
+      "error": "Could not connect to the endpoint URL: \"https://securityhub.us-east-t.amazonaws.com/findings\""
+    }
+  },
+  "guardduty": {
+    "guardduty": {
+      "error": "Could not connect to the endpoint URL: \"https://guardduty.us-east-t.amazonaws.com/detector\"",
+      "timestamp": "2025-10-15T23:13:39.230453"
+    }
+  },
+  "acm": {
+    "acm": {
+      "certificates": []
+    }
+  },
+  "cloudfront": {
+    "cloudfront": {
+      "distributions": [
+        {
+          "Id": "E2YMAH6XWEF78C",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E2YMAH6XWEF78C",
+          "Status": "Deployed",
+          "DomainName": "d2jvk4l4vq2ubi.cloudfront.net",
+          "Enabled": false,
+          "PriceClass": "PriceClass_All",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-06 00:47:55.320000+00:00"
+        },
+        {
+          "Id": "E1OW7N5159H93P",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E1OW7N5159H93P",
+          "Status": "Deployed",
+          "DomainName": "de50ehzbzjxfd.cloudfront.net",
+          "Enabled": false,
+          "PriceClass": "PriceClass_All",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-06 00:47:55.336000+00:00"
+        },
+        {
+          "Id": "E3ODFHJYEBV1EL",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E3ODFHJYEBV1EL",
+          "Status": "Deployed",
+          "DomainName": "d3tzyg1adxnz0d.cloudfront.net",
+          "Enabled": false,
+          "PriceClass": "PriceClass_100",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-06 00:47:55.240000+00:00"
+        },
+        {
+          "Id": "E1KSELHH5DWHX2",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E1KSELHH5DWHX2",
+          "Status": "Deployed",
+          "DomainName": "d381gm3uz4mph3.cloudfront.net",
+          "Enabled": false,
+          "PriceClass": "PriceClass_All",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-06 00:47:55.256000+00:00"
+        },
+        {
+          "Id": "E188FSDEY4U9PF",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E188FSDEY4U9PF",
+          "Status": "Deployed",
+          "DomainName": "d13lpxe9cbdj0e.cloudfront.net",
+          "Enabled": true,
+          "PriceClass": "PriceClass_100",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-07 19:38:29.384000+00:00"
+        },
+        {
+          "Id": "E1U04U1S353CIE",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E1U04U1S353CIE",
+          "Status": "Deployed",
+          "DomainName": "d3gc27qnmqd8zo.cloudfront.net",
+          "Enabled": false,
+          "PriceClass": "PriceClass_100",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-08 02:23:34.947000+00:00"
+        },
+        {
+          "Id": "E2I53TQLFI4L0G",
+          "ARN": "arn:aws:cloudfront::957103508532:distribution/E2I53TQLFI4L0G",
+          "Status": "Deployed",
+          "DomainName": "d12tytce1kvw0u.cloudfront.net",
+          "Enabled": true,
+          "PriceClass": "PriceClass_All",
+          "ViewerProtocolPolicy": "redirect-to-https",
+          "SslSupportMethod": "",
+          "MinimumProtocolVersion": "",
+          "HttpVersion": "http2",
+          "IsIPV6Enabled": true,
+          "CreatedTime": "",
+          "LastModifiedTime": "2025-10-12 05:25:02.292000+00:00"
+        }
+      ]
+    }
+  },
+  "elbv2": {
+    "elbv2": {
+      "load_balancers": [],
+      "listeners": []
+    }
+  },
+  "apigateway": {
+    "apigateway": {
+      "rest_apis": []
+    }
+  },
+  "redshift": {
+    "redshift": {
+      "clusters": []
+    }
+  },
+  "ecs": {
+    "ecs": {
+      "services": [],
+      "tasks": [],
+      "clusters": []
+    }
+  },
+  "lambda": {
+    "lambda": {
+      "functions": []
+    }
+  },
+  "backup": {
+    "backup": {
+      "backup_plans": [],
+      "backup_vaults": [],
+      "backup_jobs": []
+    }
+  },
+  "inspector": {
+    "assessments": [],
+    "findings": []
+  }
+}
