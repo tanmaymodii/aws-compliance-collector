@@ -6,7 +6,7 @@
 #
 annotated-types==0.7.0
     # via pydantic
-black==25.9.0
+black==26.3.1
     # via -r dev-requirements.in
 boto3==1.40.49
     # via -r requirements.in
@@ -35,7 +35,7 @@ packaging==25.0
     #   black
     #   build
     #   pytest
-pathspec==0.12.1
+pathspec==1.1.1
     # via black
 pip-tools==7.5.1
     # via -r dev-requirements.in
@@ -63,7 +63,7 @@ python-dateutil==2.9.0.post0
     # via botocore
 python-dotenv==1.1.1
     # via -r requirements.in
-pytokens==0.1.10
+pytokens==0.4.1
     # via black
 pyyaml==6.0.3
     # via -r requirements.in
