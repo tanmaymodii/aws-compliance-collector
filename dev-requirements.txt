@@ -35,6 +35,7 @@ packaging==25.0
     #   black
     #   build
     #   pytest
+    #   wheel
 pathspec==0.12.1
     # via black
 pip-tools==7.5.1
@@ -85,7 +86,7 @@ typing-inspection==0.4.2
     # via pydantic
 urllib3==2.5.0
     # via botocore
-wheel==0.45.1
+wheel==0.46.2
     # via pip-tools
 
 # The following packages are considered to be unsafe in a requirements file:
