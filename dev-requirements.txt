@@ -61,7 +61,7 @@ pytest==8.4.2
     # via -r dev-requirements.in
 python-dateutil==2.9.0.post0
     # via botocore
-python-dotenv==1.1.1
+python-dotenv==1.2.2
     # via -r requirements.in
 pytokens==0.1.10
     # via black
