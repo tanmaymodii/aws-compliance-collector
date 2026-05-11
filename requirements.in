@@ -3,7 +3,7 @@ botocore>=1.34
 pydantic>=2.6
 jmespath>=1.0.1
 tenacity>=8.2
-python-dotenv>=1.0
+python-dotenv>=1.2.2
 # Registry definitions are stored as YAML.
 pyyaml>=6.0
 # Optional when using PostgreSQL instead of the default SQLite backend.
